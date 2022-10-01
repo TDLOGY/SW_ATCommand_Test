@@ -1,0 +1,10 @@
+C:\Users\paul_vo\source\repos\AppTest\SerialTest\bin\Release\SerialTest.exe.config
+C:\Users\paul_vo\source\repos\AppTest\SerialTest\bin\Release\SerialTest.exe
+C:\Users\paul_vo\source\repos\AppTest\SerialTest\bin\Release\SerialTest.pdb
+C:\Users\paul_vo\source\repos\AppTest\SerialTest\obj\Release\SerialTest.Form1.resources
+C:\Users\paul_vo\source\repos\AppTest\SerialTest\obj\Release\COMPort.FormComPort.resources
+C:\Users\paul_vo\source\repos\AppTest\SerialTest\obj\Release\SerialTest.Properties.Resources.resources
+C:\Users\paul_vo\source\repos\AppTest\SerialTest\obj\Release\SerialTest.csproj.GenerateResource.cache
+C:\Users\paul_vo\source\repos\AppTest\SerialTest\obj\Release\SerialTest.csproj.CoreCompileInputs.cache
+C:\Users\paul_vo\source\repos\AppTest\SerialTest\obj\Release\SerialTest.exe
+C:\Users\paul_vo\source\repos\AppTest\SerialTest\obj\Release\SerialTest.pdb
