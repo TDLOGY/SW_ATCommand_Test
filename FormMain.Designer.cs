@@ -120,6 +120,7 @@
             this.cb_ATCommand = new System.Windows.Forms.ComboBox();
             this.label3 = new System.Windows.Forms.Label();
             this.tab_Info = new System.Windows.Forms.TabPage();
+            this.btn_simimei = new System.Windows.Forms.Button();
             this.btn_stopGPS = new System.Windows.Forms.Button();
             this.btn_GPS10s = new System.Windows.Forms.Button();
             this.btn_readGPS = new System.Windows.Forms.Button();
@@ -136,29 +137,11 @@
             this.btn_ReadIMEI = new System.Windows.Forms.Button();
             this.btn_CSQ = new System.Windows.Forms.Button();
             this.btn_checkPin = new System.Windows.Forms.Button();
-            this.btn_ReadManufacture = new System.Windows.Forms.Button();
             this.btn_ReadDeviceModel = new System.Windows.Forms.Button();
             this.btn_ReadBatt = new System.Windows.Forms.Button();
             this.btn_ReadInfo = new System.Windows.Forms.Button();
             this.btn_MQTT_pub_7020 = new System.Windows.Forms.TabControl();
             this.tab7020E = new System.Windows.Forms.TabPage();
-            this.groupBox5 = new System.Windows.Forms.GroupBox();
-            this.btn_MQTTStop_7020 = new System.Windows.Forms.Button();
-            this.btn_MQTTConnect_7020 = new System.Windows.Forms.Button();
-            this.label30 = new System.Windows.Forms.Label();
-            this.txt_MQTT_broker_7020 = new System.Windows.Forms.TextBox();
-            this.label31 = new System.Windows.Forms.Label();
-            this.txt_MQTT_Port_7020 = new System.Windows.Forms.TextBox();
-            this.groupBox8 = new System.Windows.Forms.GroupBox();
-            this.label32 = new System.Windows.Forms.Label();
-            this.label33 = new System.Windows.Forms.Label();
-            this.txt_MQTT_pass_7020 = new System.Windows.Forms.TextBox();
-            this.txt_MQTT_user_7020 = new System.Windows.Forms.TextBox();
-            this.btn_MQTT_genID_7020 = new System.Windows.Forms.Button();
-            this.txt_MQTT_KeepAlive_7020 = new System.Windows.Forms.TextBox();
-            this.label34 = new System.Windows.Forms.Label();
-            this.txt_MQTT_deviceID_7020 = new System.Windows.Forms.TextBox();
-            this.label40 = new System.Windows.Forms.Label();
             this.groupBox9 = new System.Windows.Forms.GroupBox();
             this.label41 = new System.Windows.Forms.Label();
             this.checked_Pub_Retained_7020 = new System.Windows.Forms.CheckBox();
@@ -172,8 +155,26 @@
             this.btn_MQTTSub_7020 = new System.Windows.Forms.Button();
             this.label45 = new System.Windows.Forms.Label();
             this.txt_MQTT_SubTopic_7020 = new System.Windows.Forms.TextBox();
+            this.groupBox8 = new System.Windows.Forms.GroupBox();
             this.label27 = new System.Windows.Forms.Label();
             this.checked_MQTT_cleansession_7020 = new System.Windows.Forms.CheckBox();
+            this.label32 = new System.Windows.Forms.Label();
+            this.label33 = new System.Windows.Forms.Label();
+            this.txt_MQTT_pass_7020 = new System.Windows.Forms.TextBox();
+            this.txt_MQTT_user_7020 = new System.Windows.Forms.TextBox();
+            this.btn_MQTT_genID_7020 = new System.Windows.Forms.Button();
+            this.txt_MQTT_KeepAlive_7020 = new System.Windows.Forms.TextBox();
+            this.label34 = new System.Windows.Forms.Label();
+            this.txt_MQTT_deviceID_7020 = new System.Windows.Forms.TextBox();
+            this.label40 = new System.Windows.Forms.Label();
+            this.groupBox5 = new System.Windows.Forms.GroupBox();
+            this.btn_MQTTStop_7020 = new System.Windows.Forms.Button();
+            this.btn_MQTTConnect_7020 = new System.Windows.Forms.Button();
+            this.label30 = new System.Windows.Forms.Label();
+            this.txt_MQTT_broker_7020 = new System.Windows.Forms.TextBox();
+            this.label31 = new System.Windows.Forms.Label();
+            this.txt_MQTT_Port_7020 = new System.Windows.Forms.TextBox();
+            this.btn_read_band = new System.Windows.Forms.Button();
             this.groupConsole.SuspendLayout();
             this.groupBox1.SuspendLayout();
             this.statusStrip1.SuspendLayout();
@@ -189,15 +190,15 @@
             this.tab_Info.SuspendLayout();
             this.btn_MQTT_pub_7020.SuspendLayout();
             this.tab7020E.SuspendLayout();
-            this.groupBox5.SuspendLayout();
-            this.groupBox8.SuspendLayout();
             this.groupBox9.SuspendLayout();
+            this.groupBox8.SuspendLayout();
+            this.groupBox5.SuspendLayout();
             this.SuspendLayout();
             // 
             // console
             // 
             this.console.EnableAutoDragDrop = true;
-            this.console.Font = new System.Drawing.Font("Microsoft Sans Serif", 9F, System.Drawing.FontStyle.Bold, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
+            this.console.Font = new System.Drawing.Font("Microsoft Sans Serif", 7.8F, System.Drawing.FontStyle.Bold, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
             this.console.Location = new System.Drawing.Point(8, 23);
             this.console.Margin = new System.Windows.Forms.Padding(4);
             this.console.Name = "console";
@@ -315,8 +316,8 @@
             this.statusStrip1.ImageScalingSize = new System.Drawing.Size(20, 20);
             this.statusStrip1.Items.AddRange(new System.Windows.Forms.ToolStripItem[] {
             this.st_connection,
-            this.st_DeviceModel,
             this.st_Manufacture,
+            this.st_DeviceModel,
             this.toolStripStatusLabel1});
             this.statusStrip1.Location = new System.Drawing.Point(0, 787);
             this.statusStrip1.Name = "statusStrip1";
@@ -773,7 +774,7 @@
             // 
             // btn_MQTTStop
             // 
-            this.btn_MQTTStop.Location = new System.Drawing.Point(354, 130);
+            this.btn_MQTTStop.Location = new System.Drawing.Point(354, 122);
             this.btn_MQTTStop.Margin = new System.Windows.Forms.Padding(4);
             this.btn_MQTTStop.Name = "btn_MQTTStop";
             this.btn_MQTTStop.Size = new System.Drawing.Size(104, 28);
@@ -823,7 +824,6 @@
             this.txt_mqtt_KeyFile.Name = "txt_mqtt_KeyFile";
             this.txt_mqtt_KeyFile.Size = new System.Drawing.Size(223, 22);
             this.txt_mqtt_KeyFile.TabIndex = 38;
-            this.txt_mqtt_KeyFile.Text = ".\\cert\\client.key";
             // 
             // txt_mqtt_CertFile
             // 
@@ -831,7 +831,6 @@
             this.txt_mqtt_CertFile.Name = "txt_mqtt_CertFile";
             this.txt_mqtt_CertFile.Size = new System.Drawing.Size(223, 22);
             this.txt_mqtt_CertFile.TabIndex = 37;
-            this.txt_mqtt_CertFile.Text = ".\\cert\\client.crt";
             // 
             // label25
             // 
@@ -889,15 +888,15 @@
             // 
             this.cb_MQTTMode.FormattingEnabled = true;
             this.cb_MQTTMode.Items.AddRange(new object[] {
-            "TCP-MQTT",
             "MQTT",
+            "TCP-MQTT (Bugs)",
             "MQTTS"});
             this.cb_MQTTMode.Location = new System.Drawing.Point(354, 53);
             this.cb_MQTTMode.Margin = new System.Windows.Forms.Padding(4);
             this.cb_MQTTMode.Name = "cb_MQTTMode";
             this.cb_MQTTMode.Size = new System.Drawing.Size(104, 24);
-            this.cb_MQTTMode.TabIndex = 11;
-            this.cb_MQTTMode.Text = "TCP-MQTT";
+            this.cb_MQTTMode.TabIndex = 2;
+            this.cb_MQTTMode.Text = "MQTT";
             this.cb_MQTTMode.SelectedIndexChanged += new System.EventHandler(this.cb_MQTTMode_SelectedIndexChanged);
             // 
             // label7
@@ -1165,6 +1164,8 @@
             // 
             // tab_Info
             // 
+            this.tab_Info.Controls.Add(this.btn_read_band);
+            this.tab_Info.Controls.Add(this.btn_simimei);
             this.tab_Info.Controls.Add(this.btn_stopGPS);
             this.tab_Info.Controls.Add(this.btn_GPS10s);
             this.tab_Info.Controls.Add(this.btn_readGPS);
@@ -1181,7 +1182,6 @@
             this.tab_Info.Controls.Add(this.btn_ReadIMEI);
             this.tab_Info.Controls.Add(this.btn_CSQ);
             this.tab_Info.Controls.Add(this.btn_checkPin);
-            this.tab_Info.Controls.Add(this.btn_ReadManufacture);
             this.tab_Info.Controls.Add(this.btn_ReadDeviceModel);
             this.tab_Info.Controls.Add(this.btn_ReadBatt);
             this.tab_Info.Controls.Add(this.btn_ReadInfo);
@@ -1193,9 +1193,19 @@
             this.tab_Info.Text = "Info";
             this.tab_Info.UseVisualStyleBackColor = true;
             // 
+            // btn_simimei
+            // 
+            this.btn_simimei.Location = new System.Drawing.Point(9, 224);
+            this.btn_simimei.Name = "btn_simimei";
+            this.btn_simimei.Size = new System.Drawing.Size(179, 35);
+            this.btn_simimei.TabIndex = 20;
+            this.btn_simimei.Text = "SIM IMEI (AT+CIMI)";
+            this.btn_simimei.UseVisualStyleBackColor = true;
+            this.btn_simimei.Click += new System.EventHandler(this.btn_simimei_Click);
+            // 
             // btn_stopGPS
             // 
-            this.btn_stopGPS.Location = new System.Drawing.Point(9, 572);
+            this.btn_stopGPS.Location = new System.Drawing.Point(330, 572);
             this.btn_stopGPS.Name = "btn_stopGPS";
             this.btn_stopGPS.Size = new System.Drawing.Size(143, 35);
             this.btn_stopGPS.TabIndex = 19;
@@ -1205,7 +1215,7 @@
             // 
             // btn_GPS10s
             // 
-            this.btn_GPS10s.Location = new System.Drawing.Point(9, 531);
+            this.btn_GPS10s.Location = new System.Drawing.Point(330, 531);
             this.btn_GPS10s.Name = "btn_GPS10s";
             this.btn_GPS10s.Size = new System.Drawing.Size(143, 35);
             this.btn_GPS10s.TabIndex = 18;
@@ -1215,7 +1225,7 @@
             // 
             // btn_readGPS
             // 
-            this.btn_readGPS.Location = new System.Drawing.Point(9, 490);
+            this.btn_readGPS.Location = new System.Drawing.Point(330, 490);
             this.btn_readGPS.Name = "btn_readGPS";
             this.btn_readGPS.Size = new System.Drawing.Size(143, 35);
             this.btn_readGPS.TabIndex = 17;
@@ -1225,7 +1235,7 @@
             // 
             // btn_onGPS
             // 
-            this.btn_onGPS.Location = new System.Drawing.Point(9, 449);
+            this.btn_onGPS.Location = new System.Drawing.Point(330, 449);
             this.btn_onGPS.Name = "btn_onGPS";
             this.btn_onGPS.Size = new System.Drawing.Size(143, 35);
             this.btn_onGPS.TabIndex = 16;
@@ -1235,7 +1245,7 @@
             // 
             // btn_readLBS
             // 
-            this.btn_readLBS.Location = new System.Drawing.Point(9, 613);
+            this.btn_readLBS.Location = new System.Drawing.Point(330, 613);
             this.btn_readLBS.Name = "btn_readLBS";
             this.btn_readLBS.Size = new System.Drawing.Size(143, 35);
             this.btn_readLBS.TabIndex = 15;
@@ -1275,7 +1285,7 @@
             // 
             // btn_callAns
             // 
-            this.btn_callAns.Location = new System.Drawing.Point(9, 367);
+            this.btn_callAns.Location = new System.Drawing.Point(330, 265);
             this.btn_callAns.Name = "btn_callAns";
             this.btn_callAns.Size = new System.Drawing.Size(143, 35);
             this.btn_callAns.TabIndex = 11;
@@ -1285,7 +1295,7 @@
             // 
             // btn_callHang
             // 
-            this.btn_callHang.Location = new System.Drawing.Point(9, 408);
+            this.btn_callHang.Location = new System.Drawing.Point(330, 306);
             this.btn_callHang.Name = "btn_callHang";
             this.btn_callHang.Size = new System.Drawing.Size(143, 35);
             this.btn_callHang.TabIndex = 10;
@@ -1315,69 +1325,60 @@
             // 
             // btn_Reset
             // 
+            this.btn_Reset.BackColor = System.Drawing.Color.Tomato;
             this.btn_Reset.Location = new System.Drawing.Point(332, 19);
             this.btn_Reset.Name = "btn_Reset";
             this.btn_Reset.Size = new System.Drawing.Size(143, 35);
             this.btn_Reset.TabIndex = 7;
             this.btn_Reset.Text = "Reset";
-            this.btn_Reset.UseVisualStyleBackColor = true;
+            this.btn_Reset.UseVisualStyleBackColor = false;
             this.btn_Reset.Click += new System.EventHandler(this.btn_Reset_Click);
             // 
             // btn_ReadIMEI
             // 
-            this.btn_ReadIMEI.Location = new System.Drawing.Point(8, 265);
+            this.btn_ReadIMEI.Location = new System.Drawing.Point(9, 183);
             this.btn_ReadIMEI.Name = "btn_ReadIMEI";
-            this.btn_ReadIMEI.Size = new System.Drawing.Size(143, 35);
+            this.btn_ReadIMEI.Size = new System.Drawing.Size(179, 35);
             this.btn_ReadIMEI.TabIndex = 6;
-            this.btn_ReadIMEI.Text = "Read IMEI";
+            this.btn_ReadIMEI.Text = "Read Product S.No ID";
             this.btn_ReadIMEI.UseVisualStyleBackColor = true;
             this.btn_ReadIMEI.Click += new System.EventHandler(this.btn_ReadIMEI_Click);
             // 
             // btn_CSQ
             // 
-            this.btn_CSQ.Location = new System.Drawing.Point(8, 224);
+            this.btn_CSQ.Location = new System.Drawing.Point(9, 142);
             this.btn_CSQ.Name = "btn_CSQ";
-            this.btn_CSQ.Size = new System.Drawing.Size(143, 35);
+            this.btn_CSQ.Size = new System.Drawing.Size(179, 35);
             this.btn_CSQ.TabIndex = 5;
-            this.btn_CSQ.Text = "Signal Quality";
+            this.btn_CSQ.Text = "Signal Quality (AT+CSQ)";
             this.btn_CSQ.UseVisualStyleBackColor = true;
             this.btn_CSQ.Click += new System.EventHandler(this.btn_CSQ_Click);
             // 
             // btn_checkPin
             // 
-            this.btn_checkPin.Location = new System.Drawing.Point(8, 183);
+            this.btn_checkPin.Location = new System.Drawing.Point(9, 101);
             this.btn_checkPin.Name = "btn_checkPin";
-            this.btn_checkPin.Size = new System.Drawing.Size(143, 35);
+            this.btn_checkPin.Size = new System.Drawing.Size(179, 35);
             this.btn_checkPin.TabIndex = 4;
-            this.btn_checkPin.Text = "Check PIN";
+            this.btn_checkPin.Text = "Check SIM (AT+CPIN?)";
             this.btn_checkPin.UseVisualStyleBackColor = true;
             this.btn_checkPin.Click += new System.EventHandler(this.btn_checkPin_Click);
             // 
-            // btn_ReadManufacture
-            // 
-            this.btn_ReadManufacture.Location = new System.Drawing.Point(8, 142);
-            this.btn_ReadManufacture.Name = "btn_ReadManufacture";
-            this.btn_ReadManufacture.Size = new System.Drawing.Size(143, 35);
-            this.btn_ReadManufacture.TabIndex = 3;
-            this.btn_ReadManufacture.Text = "Read Manufacture";
-            this.btn_ReadManufacture.UseVisualStyleBackColor = true;
-            this.btn_ReadManufacture.Click += new System.EventHandler(this.btn_ReadManufacture_Click);
-            // 
             // btn_ReadDeviceModel
             // 
-            this.btn_ReadDeviceModel.Location = new System.Drawing.Point(6, 101);
+            this.btn_ReadDeviceModel.Location = new System.Drawing.Point(9, 60);
             this.btn_ReadDeviceModel.Name = "btn_ReadDeviceModel";
-            this.btn_ReadDeviceModel.Size = new System.Drawing.Size(143, 35);
+            this.btn_ReadDeviceModel.Size = new System.Drawing.Size(179, 35);
             this.btn_ReadDeviceModel.TabIndex = 2;
-            this.btn_ReadDeviceModel.Text = "Device Model";
+            this.btn_ReadDeviceModel.Text = "Product Info (ATI)";
             this.btn_ReadDeviceModel.UseVisualStyleBackColor = true;
             this.btn_ReadDeviceModel.Click += new System.EventHandler(this.btn_ReadDeviceModel_Click);
             // 
             // btn_ReadBatt
             // 
-            this.btn_ReadBatt.Location = new System.Drawing.Point(6, 60);
+            this.btn_ReadBatt.Location = new System.Drawing.Point(9, 265);
             this.btn_ReadBatt.Name = "btn_ReadBatt";
-            this.btn_ReadBatt.Size = new System.Drawing.Size(143, 35);
+            this.btn_ReadBatt.Size = new System.Drawing.Size(179, 35);
             this.btn_ReadBatt.TabIndex = 1;
             this.btn_ReadBatt.Text = "Read Battery";
             this.btn_ReadBatt.UseVisualStyleBackColor = true;
@@ -1385,12 +1386,13 @@
             // 
             // btn_ReadInfo
             // 
-            this.btn_ReadInfo.Location = new System.Drawing.Point(8, 19);
+            this.btn_ReadInfo.BackColor = System.Drawing.Color.Tan;
+            this.btn_ReadInfo.Location = new System.Drawing.Point(9, 19);
             this.btn_ReadInfo.Name = "btn_ReadInfo";
-            this.btn_ReadInfo.Size = new System.Drawing.Size(143, 35);
+            this.btn_ReadInfo.Size = new System.Drawing.Size(179, 35);
             this.btn_ReadInfo.TabIndex = 0;
-            this.btn_ReadInfo.Text = "Read Info";
-            this.btn_ReadInfo.UseVisualStyleBackColor = true;
+            this.btn_ReadInfo.Text = "Read All Info";
+            this.btn_ReadInfo.UseVisualStyleBackColor = false;
             this.btn_ReadInfo.Click += new System.EventHandler(this.btn_ReadInfo_Click);
             // 
             // btn_MQTT_pub_7020
@@ -1418,184 +1420,6 @@
             this.tab7020E.TabIndex = 7;
             this.tab7020E.Text = "SIM7020E MQTT";
             this.tab7020E.UseVisualStyleBackColor = true;
-            // 
-            // groupBox5
-            // 
-            this.groupBox5.Controls.Add(this.btn_MQTTStop_7020);
-            this.groupBox5.Controls.Add(this.btn_MQTTConnect_7020);
-            this.groupBox5.Controls.Add(this.label30);
-            this.groupBox5.Controls.Add(this.txt_MQTT_broker_7020);
-            this.groupBox5.Controls.Add(this.label31);
-            this.groupBox5.Controls.Add(this.txt_MQTT_Port_7020);
-            this.groupBox5.Location = new System.Drawing.Point(8, 3);
-            this.groupBox5.Name = "groupBox5";
-            this.groupBox5.Size = new System.Drawing.Size(465, 160);
-            this.groupBox5.TabIndex = 22;
-            this.groupBox5.TabStop = false;
-            this.groupBox5.Text = "Server";
-            // 
-            // btn_MQTTStop_7020
-            // 
-            this.btn_MQTTStop_7020.Location = new System.Drawing.Point(354, 122);
-            this.btn_MQTTStop_7020.Margin = new System.Windows.Forms.Padding(4);
-            this.btn_MQTTStop_7020.Name = "btn_MQTTStop_7020";
-            this.btn_MQTTStop_7020.Size = new System.Drawing.Size(104, 28);
-            this.btn_MQTTStop_7020.TabIndex = 41;
-            this.btn_MQTTStop_7020.Text = "Stop";
-            this.btn_MQTTStop_7020.UseVisualStyleBackColor = true;
-            // 
-            // btn_MQTTConnect_7020
-            // 
-            this.btn_MQTTConnect_7020.Location = new System.Drawing.Point(354, 86);
-            this.btn_MQTTConnect_7020.Margin = new System.Windows.Forms.Padding(4);
-            this.btn_MQTTConnect_7020.Name = "btn_MQTTConnect_7020";
-            this.btn_MQTTConnect_7020.Size = new System.Drawing.Size(104, 28);
-            this.btn_MQTTConnect_7020.TabIndex = 32;
-            this.btn_MQTTConnect_7020.Text = "Connect";
-            this.btn_MQTTConnect_7020.UseVisualStyleBackColor = true;
-            this.btn_MQTTConnect_7020.Click += new System.EventHandler(this.btn_MQTTConnect_7020_Click);
-            // 
-            // label30
-            // 
-            this.label30.AutoSize = true;
-            this.label30.Font = new System.Drawing.Font("Microsoft Sans Serif", 7.8F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
-            this.label30.Location = new System.Drawing.Point(9, 26);
-            this.label30.Margin = new System.Windows.Forms.Padding(4, 0, 4, 0);
-            this.label30.Name = "label30";
-            this.label30.Size = new System.Drawing.Size(72, 17);
-            this.label30.TabIndex = 15;
-            this.label30.Text = "IP/Domain";
-            // 
-            // txt_MQTT_broker_7020
-            // 
-            this.txt_MQTT_broker_7020.Location = new System.Drawing.Point(92, 21);
-            this.txt_MQTT_broker_7020.Name = "txt_MQTT_broker_7020";
-            this.txt_MQTT_broker_7020.Size = new System.Drawing.Size(366, 22);
-            this.txt_MQTT_broker_7020.TabIndex = 14;
-            this.txt_MQTT_broker_7020.Text = "test.mosquitto.org";
-            // 
-            // label31
-            // 
-            this.label31.AutoSize = true;
-            this.label31.Font = new System.Drawing.Font("Microsoft Sans Serif", 7.8F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
-            this.label31.Location = new System.Drawing.Point(9, 53);
-            this.label31.Margin = new System.Windows.Forms.Padding(4, 0, 4, 0);
-            this.label31.Name = "label31";
-            this.label31.Size = new System.Drawing.Size(34, 17);
-            this.label31.TabIndex = 16;
-            this.label31.Text = "Port";
-            // 
-            // txt_MQTT_Port_7020
-            // 
-            this.txt_MQTT_Port_7020.Location = new System.Drawing.Point(92, 49);
-            this.txt_MQTT_Port_7020.Name = "txt_MQTT_Port_7020";
-            this.txt_MQTT_Port_7020.Size = new System.Drawing.Size(87, 22);
-            this.txt_MQTT_Port_7020.TabIndex = 17;
-            this.txt_MQTT_Port_7020.Text = "1883";
-            // 
-            // groupBox8
-            // 
-            this.groupBox8.Controls.Add(this.label27);
-            this.groupBox8.Controls.Add(this.checked_MQTT_cleansession_7020);
-            this.groupBox8.Controls.Add(this.label32);
-            this.groupBox8.Controls.Add(this.label33);
-            this.groupBox8.Controls.Add(this.txt_MQTT_pass_7020);
-            this.groupBox8.Controls.Add(this.txt_MQTT_user_7020);
-            this.groupBox8.Controls.Add(this.btn_MQTT_genID_7020);
-            this.groupBox8.Controls.Add(this.txt_MQTT_KeepAlive_7020);
-            this.groupBox8.Controls.Add(this.label34);
-            this.groupBox8.Controls.Add(this.txt_MQTT_deviceID_7020);
-            this.groupBox8.Controls.Add(this.label40);
-            this.groupBox8.Location = new System.Drawing.Point(8, 164);
-            this.groupBox8.Name = "groupBox8";
-            this.groupBox8.Size = new System.Drawing.Size(465, 257);
-            this.groupBox8.TabIndex = 23;
-            this.groupBox8.TabStop = false;
-            this.groupBox8.Text = "Parameter";
-            // 
-            // label32
-            // 
-            this.label32.AutoSize = true;
-            this.label32.Font = new System.Drawing.Font("Microsoft Sans Serif", 7.8F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
-            this.label32.Location = new System.Drawing.Point(218, 52);
-            this.label32.Margin = new System.Windows.Forms.Padding(4, 0, 4, 0);
-            this.label32.Name = "label32";
-            this.label32.Size = new System.Drawing.Size(69, 17);
-            this.label32.TabIndex = 35;
-            this.label32.Text = "Password";
-            // 
-            // label33
-            // 
-            this.label33.AutoSize = true;
-            this.label33.Font = new System.Drawing.Font("Microsoft Sans Serif", 7.8F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
-            this.label33.Location = new System.Drawing.Point(3, 52);
-            this.label33.Margin = new System.Windows.Forms.Padding(4, 0, 4, 0);
-            this.label33.Name = "label33";
-            this.label33.Size = new System.Drawing.Size(38, 17);
-            this.label33.TabIndex = 34;
-            this.label33.Text = "User";
-            // 
-            // txt_MQTT_pass_7020
-            // 
-            this.txt_MQTT_pass_7020.Location = new System.Drawing.Point(323, 49);
-            this.txt_MQTT_pass_7020.Name = "txt_MQTT_pass_7020";
-            this.txt_MQTT_pass_7020.Size = new System.Drawing.Size(136, 22);
-            this.txt_MQTT_pass_7020.TabIndex = 33;
-            // 
-            // txt_MQTT_user_7020
-            // 
-            this.txt_MQTT_user_7020.Location = new System.Drawing.Point(92, 49);
-            this.txt_MQTT_user_7020.Name = "txt_MQTT_user_7020";
-            this.txt_MQTT_user_7020.Size = new System.Drawing.Size(121, 22);
-            this.txt_MQTT_user_7020.TabIndex = 32;
-            // 
-            // btn_MQTT_genID_7020
-            // 
-            this.btn_MQTT_genID_7020.Location = new System.Drawing.Point(354, 15);
-            this.btn_MQTT_genID_7020.Margin = new System.Windows.Forms.Padding(4);
-            this.btn_MQTT_genID_7020.Name = "btn_MQTT_genID_7020";
-            this.btn_MQTT_genID_7020.Size = new System.Drawing.Size(104, 28);
-            this.btn_MQTT_genID_7020.TabIndex = 11;
-            this.btn_MQTT_genID_7020.Text = "Generate";
-            this.btn_MQTT_genID_7020.UseVisualStyleBackColor = true;
-            this.btn_MQTT_genID_7020.Click += new System.EventHandler(this.btn_MQTT_genID_7020_Click);
-            // 
-            // txt_MQTT_KeepAlive_7020
-            // 
-            this.txt_MQTT_KeepAlive_7020.Location = new System.Drawing.Point(92, 79);
-            this.txt_MQTT_KeepAlive_7020.Name = "txt_MQTT_KeepAlive_7020";
-            this.txt_MQTT_KeepAlive_7020.Size = new System.Drawing.Size(119, 22);
-            this.txt_MQTT_KeepAlive_7020.TabIndex = 31;
-            this.txt_MQTT_KeepAlive_7020.Text = "60";
-            // 
-            // label34
-            // 
-            this.label34.AutoSize = true;
-            this.label34.Font = new System.Drawing.Font("Microsoft Sans Serif", 7.8F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
-            this.label34.Location = new System.Drawing.Point(4, 80);
-            this.label34.Margin = new System.Windows.Forms.Padding(4, 0, 4, 0);
-            this.label34.Name = "label34";
-            this.label34.Size = new System.Drawing.Size(75, 17);
-            this.label34.TabIndex = 30;
-            this.label34.Text = "Keep Alive";
-            // 
-            // txt_MQTT_deviceID_7020
-            // 
-            this.txt_MQTT_deviceID_7020.Location = new System.Drawing.Point(92, 18);
-            this.txt_MQTT_deviceID_7020.Name = "txt_MQTT_deviceID_7020";
-            this.txt_MQTT_deviceID_7020.Size = new System.Drawing.Size(223, 22);
-            this.txt_MQTT_deviceID_7020.TabIndex = 19;
-            // 
-            // label40
-            // 
-            this.label40.AutoSize = true;
-            this.label40.Font = new System.Drawing.Font("Microsoft Sans Serif", 7.8F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
-            this.label40.Location = new System.Drawing.Point(3, 21);
-            this.label40.Margin = new System.Windows.Forms.Padding(4, 0, 4, 0);
-            this.label40.Name = "label40";
-            this.label40.Size = new System.Drawing.Size(68, 17);
-            this.label40.TabIndex = 18;
-            this.label40.Text = "Device ID";
             // 
             // groupBox9
             // 
@@ -1740,6 +1564,26 @@
             this.txt_MQTT_SubTopic_7020.Size = new System.Drawing.Size(246, 22);
             this.txt_MQTT_SubTopic_7020.TabIndex = 32;
             // 
+            // groupBox8
+            // 
+            this.groupBox8.Controls.Add(this.label27);
+            this.groupBox8.Controls.Add(this.checked_MQTT_cleansession_7020);
+            this.groupBox8.Controls.Add(this.label32);
+            this.groupBox8.Controls.Add(this.label33);
+            this.groupBox8.Controls.Add(this.txt_MQTT_pass_7020);
+            this.groupBox8.Controls.Add(this.txt_MQTT_user_7020);
+            this.groupBox8.Controls.Add(this.btn_MQTT_genID_7020);
+            this.groupBox8.Controls.Add(this.txt_MQTT_KeepAlive_7020);
+            this.groupBox8.Controls.Add(this.label34);
+            this.groupBox8.Controls.Add(this.txt_MQTT_deviceID_7020);
+            this.groupBox8.Controls.Add(this.label40);
+            this.groupBox8.Location = new System.Drawing.Point(8, 164);
+            this.groupBox8.Name = "groupBox8";
+            this.groupBox8.Size = new System.Drawing.Size(465, 257);
+            this.groupBox8.TabIndex = 23;
+            this.groupBox8.TabStop = false;
+            this.groupBox8.Text = "Parameter";
+            // 
             // label27
             // 
             this.label27.AutoSize = true;
@@ -1762,6 +1606,174 @@
             this.checked_MQTT_cleansession_7020.Size = new System.Drawing.Size(18, 17);
             this.checked_MQTT_cleansession_7020.TabIndex = 36;
             this.checked_MQTT_cleansession_7020.UseVisualStyleBackColor = true;
+            // 
+            // label32
+            // 
+            this.label32.AutoSize = true;
+            this.label32.Font = new System.Drawing.Font("Microsoft Sans Serif", 7.8F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
+            this.label32.Location = new System.Drawing.Point(218, 52);
+            this.label32.Margin = new System.Windows.Forms.Padding(4, 0, 4, 0);
+            this.label32.Name = "label32";
+            this.label32.Size = new System.Drawing.Size(69, 17);
+            this.label32.TabIndex = 35;
+            this.label32.Text = "Password";
+            // 
+            // label33
+            // 
+            this.label33.AutoSize = true;
+            this.label33.Font = new System.Drawing.Font("Microsoft Sans Serif", 7.8F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
+            this.label33.Location = new System.Drawing.Point(3, 52);
+            this.label33.Margin = new System.Windows.Forms.Padding(4, 0, 4, 0);
+            this.label33.Name = "label33";
+            this.label33.Size = new System.Drawing.Size(38, 17);
+            this.label33.TabIndex = 34;
+            this.label33.Text = "User";
+            // 
+            // txt_MQTT_pass_7020
+            // 
+            this.txt_MQTT_pass_7020.Location = new System.Drawing.Point(323, 49);
+            this.txt_MQTT_pass_7020.Name = "txt_MQTT_pass_7020";
+            this.txt_MQTT_pass_7020.Size = new System.Drawing.Size(136, 22);
+            this.txt_MQTT_pass_7020.TabIndex = 33;
+            // 
+            // txt_MQTT_user_7020
+            // 
+            this.txt_MQTT_user_7020.Location = new System.Drawing.Point(92, 49);
+            this.txt_MQTT_user_7020.Name = "txt_MQTT_user_7020";
+            this.txt_MQTT_user_7020.Size = new System.Drawing.Size(121, 22);
+            this.txt_MQTT_user_7020.TabIndex = 32;
+            // 
+            // btn_MQTT_genID_7020
+            // 
+            this.btn_MQTT_genID_7020.Location = new System.Drawing.Point(354, 15);
+            this.btn_MQTT_genID_7020.Margin = new System.Windows.Forms.Padding(4);
+            this.btn_MQTT_genID_7020.Name = "btn_MQTT_genID_7020";
+            this.btn_MQTT_genID_7020.Size = new System.Drawing.Size(104, 28);
+            this.btn_MQTT_genID_7020.TabIndex = 11;
+            this.btn_MQTT_genID_7020.Text = "Generate";
+            this.btn_MQTT_genID_7020.UseVisualStyleBackColor = true;
+            this.btn_MQTT_genID_7020.Click += new System.EventHandler(this.btn_MQTT_genID_7020_Click);
+            // 
+            // txt_MQTT_KeepAlive_7020
+            // 
+            this.txt_MQTT_KeepAlive_7020.Location = new System.Drawing.Point(92, 79);
+            this.txt_MQTT_KeepAlive_7020.Name = "txt_MQTT_KeepAlive_7020";
+            this.txt_MQTT_KeepAlive_7020.Size = new System.Drawing.Size(119, 22);
+            this.txt_MQTT_KeepAlive_7020.TabIndex = 31;
+            this.txt_MQTT_KeepAlive_7020.Text = "60";
+            // 
+            // label34
+            // 
+            this.label34.AutoSize = true;
+            this.label34.Font = new System.Drawing.Font("Microsoft Sans Serif", 7.8F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
+            this.label34.Location = new System.Drawing.Point(4, 80);
+            this.label34.Margin = new System.Windows.Forms.Padding(4, 0, 4, 0);
+            this.label34.Name = "label34";
+            this.label34.Size = new System.Drawing.Size(75, 17);
+            this.label34.TabIndex = 30;
+            this.label34.Text = "Keep Alive";
+            // 
+            // txt_MQTT_deviceID_7020
+            // 
+            this.txt_MQTT_deviceID_7020.Location = new System.Drawing.Point(92, 18);
+            this.txt_MQTT_deviceID_7020.Name = "txt_MQTT_deviceID_7020";
+            this.txt_MQTT_deviceID_7020.Size = new System.Drawing.Size(223, 22);
+            this.txt_MQTT_deviceID_7020.TabIndex = 19;
+            // 
+            // label40
+            // 
+            this.label40.AutoSize = true;
+            this.label40.Font = new System.Drawing.Font("Microsoft Sans Serif", 7.8F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
+            this.label40.Location = new System.Drawing.Point(3, 21);
+            this.label40.Margin = new System.Windows.Forms.Padding(4, 0, 4, 0);
+            this.label40.Name = "label40";
+            this.label40.Size = new System.Drawing.Size(68, 17);
+            this.label40.TabIndex = 18;
+            this.label40.Text = "Device ID";
+            // 
+            // groupBox5
+            // 
+            this.groupBox5.Controls.Add(this.btn_MQTTStop_7020);
+            this.groupBox5.Controls.Add(this.btn_MQTTConnect_7020);
+            this.groupBox5.Controls.Add(this.label30);
+            this.groupBox5.Controls.Add(this.txt_MQTT_broker_7020);
+            this.groupBox5.Controls.Add(this.label31);
+            this.groupBox5.Controls.Add(this.txt_MQTT_Port_7020);
+            this.groupBox5.Location = new System.Drawing.Point(8, 3);
+            this.groupBox5.Name = "groupBox5";
+            this.groupBox5.Size = new System.Drawing.Size(465, 160);
+            this.groupBox5.TabIndex = 22;
+            this.groupBox5.TabStop = false;
+            this.groupBox5.Text = "Server";
+            // 
+            // btn_MQTTStop_7020
+            // 
+            this.btn_MQTTStop_7020.Location = new System.Drawing.Point(354, 122);
+            this.btn_MQTTStop_7020.Margin = new System.Windows.Forms.Padding(4);
+            this.btn_MQTTStop_7020.Name = "btn_MQTTStop_7020";
+            this.btn_MQTTStop_7020.Size = new System.Drawing.Size(104, 28);
+            this.btn_MQTTStop_7020.TabIndex = 41;
+            this.btn_MQTTStop_7020.Text = "Stop";
+            this.btn_MQTTStop_7020.UseVisualStyleBackColor = true;
+            // 
+            // btn_MQTTConnect_7020
+            // 
+            this.btn_MQTTConnect_7020.Location = new System.Drawing.Point(354, 86);
+            this.btn_MQTTConnect_7020.Margin = new System.Windows.Forms.Padding(4);
+            this.btn_MQTTConnect_7020.Name = "btn_MQTTConnect_7020";
+            this.btn_MQTTConnect_7020.Size = new System.Drawing.Size(104, 28);
+            this.btn_MQTTConnect_7020.TabIndex = 32;
+            this.btn_MQTTConnect_7020.Text = "Connect";
+            this.btn_MQTTConnect_7020.UseVisualStyleBackColor = true;
+            this.btn_MQTTConnect_7020.Click += new System.EventHandler(this.btn_MQTTConnect_7020_Click);
+            // 
+            // label30
+            // 
+            this.label30.AutoSize = true;
+            this.label30.Font = new System.Drawing.Font("Microsoft Sans Serif", 7.8F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
+            this.label30.Location = new System.Drawing.Point(9, 26);
+            this.label30.Margin = new System.Windows.Forms.Padding(4, 0, 4, 0);
+            this.label30.Name = "label30";
+            this.label30.Size = new System.Drawing.Size(72, 17);
+            this.label30.TabIndex = 15;
+            this.label30.Text = "IP/Domain";
+            // 
+            // txt_MQTT_broker_7020
+            // 
+            this.txt_MQTT_broker_7020.Location = new System.Drawing.Point(92, 21);
+            this.txt_MQTT_broker_7020.Name = "txt_MQTT_broker_7020";
+            this.txt_MQTT_broker_7020.Size = new System.Drawing.Size(366, 22);
+            this.txt_MQTT_broker_7020.TabIndex = 14;
+            this.txt_MQTT_broker_7020.Text = "test.mosquitto.org";
+            // 
+            // label31
+            // 
+            this.label31.AutoSize = true;
+            this.label31.Font = new System.Drawing.Font("Microsoft Sans Serif", 7.8F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
+            this.label31.Location = new System.Drawing.Point(9, 53);
+            this.label31.Margin = new System.Windows.Forms.Padding(4, 0, 4, 0);
+            this.label31.Name = "label31";
+            this.label31.Size = new System.Drawing.Size(34, 17);
+            this.label31.TabIndex = 16;
+            this.label31.Text = "Port";
+            // 
+            // txt_MQTT_Port_7020
+            // 
+            this.txt_MQTT_Port_7020.Location = new System.Drawing.Point(92, 49);
+            this.txt_MQTT_Port_7020.Name = "txt_MQTT_Port_7020";
+            this.txt_MQTT_Port_7020.Size = new System.Drawing.Size(87, 22);
+            this.txt_MQTT_Port_7020.TabIndex = 17;
+            this.txt_MQTT_Port_7020.Text = "1883";
+            // 
+            // btn_read_band
+            // 
+            this.btn_read_band.Location = new System.Drawing.Point(9, 306);
+            this.btn_read_band.Name = "btn_read_band";
+            this.btn_read_band.Size = new System.Drawing.Size(179, 35);
+            this.btn_read_band.TabIndex = 21;
+            this.btn_read_band.Text = "Read Band";
+            this.btn_read_band.UseVisualStyleBackColor = true;
+            this.btn_read_band.Click += new System.EventHandler(this.btn_read_band_Click);
             // 
             // FormMain
             // 
@@ -1800,12 +1812,12 @@
             this.tab_Info.ResumeLayout(false);
             this.btn_MQTT_pub_7020.ResumeLayout(false);
             this.tab7020E.ResumeLayout(false);
-            this.groupBox5.ResumeLayout(false);
-            this.groupBox5.PerformLayout();
-            this.groupBox8.ResumeLayout(false);
-            this.groupBox8.PerformLayout();
             this.groupBox9.ResumeLayout(false);
             this.groupBox9.PerformLayout();
+            this.groupBox8.ResumeLayout(false);
+            this.groupBox8.PerformLayout();
+            this.groupBox5.ResumeLayout(false);
+            this.groupBox5.PerformLayout();
             this.ResumeLayout(false);
             this.PerformLayout();
 
@@ -1919,7 +1931,6 @@
         private System.Windows.Forms.Button btn_ReadIMEI;
         private System.Windows.Forms.Button btn_CSQ;
         private System.Windows.Forms.Button btn_checkPin;
-        private System.Windows.Forms.Button btn_ReadManufacture;
         private System.Windows.Forms.Button btn_ReadDeviceModel;
         private System.Windows.Forms.Button btn_ReadBatt;
         private System.Windows.Forms.Button btn_ReadInfo;
@@ -1957,6 +1968,8 @@
         private System.Windows.Forms.TextBox txt_MQTT_SubTopic_7020;
         private System.Windows.Forms.Label label27;
         private System.Windows.Forms.CheckBox checked_MQTT_cleansession_7020;
+        private System.Windows.Forms.Button btn_simimei;
+        private System.Windows.Forms.Button btn_read_band;
     }
 }
 

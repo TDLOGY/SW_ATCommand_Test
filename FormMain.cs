@@ -147,18 +147,25 @@ namespace SerialTest
 
         void COM_Port_Refesh()
         {
+
             _listCOMPort = COMPortInfo.GetCOMPortsInfo();
             ComPortSetup = new COMPortSetup();
 
             listCOM.Items.Clear();
+            int SelectedIndex = -1; int cnt = 0;
             foreach (COMPortInfo port in _listCOMPort)
             {
                 listCOM.Items.Add(port.Name + " - " + port.Description);
+                if(port.Description.Contains(" AT ") || port.Description.Contains(" at "))
+                {
+                    SelectedIndex = cnt;
+                }
+                cnt++;
             }
 
-            if (_listCOMPort.Count > 0)
+            if(SelectedIndex != -1)
             {
-                listCOM.SelectedIndex = 0;
+                listCOM.SelectedIndex = SelectedIndex;
             }
 
             listBaud.Items.Clear();
@@ -197,9 +204,14 @@ namespace SerialTest
 
             if (serial.OpenCOM(ComPortSetup))
             {
+                ConsoleApend("COM Port connect successfull!\n", Color.Green);
                 st_connection.Text = "Status: Connected";
                 connect.Text = "Disconnect";
                 connected = true;
+            }
+            else
+            {
+                ConsoleApend("Connect Failed, please check COM port!\n", Color.Red);
             }
         }
 
@@ -229,18 +241,18 @@ namespace SerialTest
             {
                 try
                 {
-                    ConsoleApend("\n" + cmd + "\n", Color.Blue);
+                    ConsoleApend("\n" + cmd, Color.Blue);
                     byte[] bytes = Encoding.UTF8.GetBytes(cmd);
                     serial.Write(bytes, 0, bytes.Length);
                 }
                 catch {
-                    ConsoleApend("Error!", Color.Red);
+                    ConsoleApend("COM Write Error!\n", Color.Red);
                 }
             }
             else
             {
                 ConsoleApend("\n" + cmd + "\n", Color.Red);
-                ConsoleApend("COM Port are not connected!!!!!!!", Color.Red);
+                ConsoleApend("COM Port are not connected! \n", Color.Red);
             }
         }
 
@@ -318,8 +330,6 @@ namespace SerialTest
         int CSQ = 0;
         DateTime tickSend;
 
-        byte[] rxBuf = new byte[4096];
-        int rxLen;
 
         void AT_Command_Send_Time(string msg, int waitState, int sucessState, int failState, int timeout)
         {
@@ -333,8 +343,6 @@ namespace SerialTest
                 timeout = 100;
             }
             ATCommandTimeout = timeout;
-            rxLen = 0;
-            Array.Clear(rxBuf, 0, RX_BUF_LEN);
         }
 
         void AT_Command_Send_Time(byte[] data, int len, int newState, int sucessState, int failState, int timeout)
@@ -349,8 +357,6 @@ namespace SerialTest
                 timeout = 100;
             }
             ATCommandTimeout = timeout;
-            rxLen = 0;
-            Array.Clear(rxBuf, 0, RX_BUF_LEN);
         }
 
         void AT_Command_StateMachine()
@@ -365,6 +371,7 @@ namespace SerialTest
                 case 11:
                 case 13:
                 case 15:
+                case 17:
                 case 21:
                 case 23:
                 case 25:
@@ -379,7 +386,7 @@ namespace SerialTest
                     AT_Command_Send_Time("AT\r\n", 1, 2, 0, 2000);
                     break;
                 case 2:
-                    AT_Command_Send_Time("ATE0\r\n", 1, 8, 0, 2000);
+                    AT_Command_Send_Time("ATE0\r\n", 1, 14, 0, 2000);
                     break;
                 case 8:
                     AT_Command_Send_Time("AT+CGMI\r\n", 9, 10, 65535, 2000);
@@ -388,7 +395,13 @@ namespace SerialTest
                     AT_Command_Send_Time("AT+CGMM\r\n", 11, 12, 65535, 2000);
                     break;
                 case 12:
-                    AT_Command_Send_Time("AT+SIMEI?\r\n", 13, 22, 65535, 2000);
+                    AT_Command_Send_Time("AT+CGSN\r\n", 13, 22, 65535, 2000);
+                    break;
+                case 14:
+                    AT_Command_Send_Time("ATI\r\n", 15, 16, 65535, 2000);
+                    break;
+                case 16:
+                    AT_Command_Send_Time("AT+CNBP?\r\n", 17, 22, 65535, 2000);
                     break;
                 case 22:
                     AT_Command_Send_Time("AT+CPIN?\r\n", 23, 24, 65535, 2000);
@@ -469,13 +482,70 @@ namespace SerialTest
 
                 case 13:
                     if (result.Contains("OK"))
-                        {
+                    {
                         ATCommandState = ATCommandState_NextSucess;
                     }
                     else if (result.Contains("ERROR"))
                     {
                         ATCommandState = ATCommandState_NextSucess;
                     }
+                    break;
+                case 15:
+                    if (result.Contains("OK"))
+                    {
+                        ATCommandState = ATCommandState_NextSucess;
+                    }
+
+                    if (result.Contains("Model"))
+                    {
+                        string temp1 = result.Substring(result.IndexOf("Model") + 6);
+                        temp1 = temp1.Replace("\r", "");
+                        temp1 = temp1.Replace("\n", "");
+                        temp1 = temp1.Replace("OK", "");
+                        st_Device_Model_Set("Device Model: " + temp1);
+                    }
+
+                    if (result.Contains("Manufacturer"))
+                    {
+                        string temp1 = result.Substring(result.IndexOf("Manufacturer") + 12);
+                        temp1 = temp1.Replace("\r", "");
+                        temp1 = temp1.Replace("\n", "");
+                        temp1 = temp1.Replace("OK", "");
+                        st_Manufacture_Set("Manufacturer: " + temp1);
+                    }
+                    break;
+                case 17:
+                    if (result.Contains("OK"))
+                    {
+                        ATCommandState = ATCommandState_NextSucess;
+                    }
+
+                    if (result.Contains("+CNBP: "))
+                    {
+                        string temp1 = result.Substring(result.IndexOf("+CNBP: ") + 7);
+                        string[] band = temp1.Split(',');
+                        long band_hex = Convert.ToInt64(band[1].Replace("\n", ""), 16);
+
+                        string band_support_fdd = "LTE-FDD: ";
+                        string band_support_tdd = "LTE-TDD: ";
+                        for (int i = 0; i < 32; i++)
+                        {
+                            if(((band_hex >> i) & 0x01) != 0x00)
+                            {
+                                band_support_fdd += "B" + (i + 1).ToString() + " ";
+                            }
+                        }
+
+                        for (int i = 32; i < 41; i++)
+                        {
+                            if (((band_hex >> i) & 0x01) != 0x00)
+                            {
+                                band_support_tdd += "B" + (i + 1).ToString() + " ";
+                            }
+                        }
+                        ConsoleApend(band_support_fdd + "\n", Color.Violet);
+                        ConsoleApend(band_support_tdd + "\n", Color.Violet);
+                    }   
                     break;
                 case 23:
                     if (result.Contains("OK"))
@@ -536,10 +606,11 @@ namespace SerialTest
         string[,] AT_CommandList = new string[,]
         {
             {"AT", "AT Command", "Check OK After receive"},
+            {"ATI", "Display product identification information", ""},
+            {"AT+CIMI", "Request international mobile subscriber identity",""},
+            {"AT+CGSN", "Request product serial number identification", ""},
             {"AT+CGMI", "Request manufacturer identification","Request manufacturer identification"},
             {"AT+CGMM", "Request model identification","This command is used to requests model identification text, which is intended to permit the user of the Module to identify the specific model." },
-            {"AT+CIMI", "Request international mobile subscriber identity",""},
-            {"AT+SIMEI?", "Set the IMEI for the module","Read the IMEI for the module"},
             {"AT+CRESET", "Reset the module","This command is used to reset the module" },
             {"ATE0", "Disable command echo",""},
             {"ATE1", "Enable command echo",""},
@@ -552,7 +623,7 @@ namespace SerialTest
             {"AT+CGACT?", "PDP context activate or deactivate","The write command is used to activate or deactivate the specified PDP context"},
             {"AT+COPS?", "Operator selection","Read Operator"},
             {"ATD0988888888;", "Mobile originated call to dial a number","This command is used to list characters that may be used in a dialling string for making a call or controllingsupplementary services"},
-            {"ATH", "Disconnect existing call","This command is used to disconnect existing call"},
+            {"AT+CHUP", "Disconnect existing call","This command is used to disconnect existing call"},
             {"ATA", "Call answer","This command is used to make remote station to go off-hook, e.g. answer an incoming call. If there is no anincoming call and entering this command to TA, it will be return \"NO CARRIER\" to TA"},
             {"AT+CBC", "Read the voltage value of the power supply","This command is used to read the voltage value of the power supply"},
             {"AT+CGPS=1", "Turn on GPS",""},
@@ -721,7 +792,7 @@ namespace SerialTest
             stateMachine = null;
             RxMsgISR = null;
             ATCommandState = 0;
-            ATCommand_Send("AT+CGMM\r\n");
+            ATCommand_Send("ATI\r\n");
         }
 
         private void btn_ReadManufacture_Click(object sender, EventArgs e)
@@ -753,7 +824,17 @@ namespace SerialTest
             stateMachine = null;
             RxMsgISR = null;
             ATCommandState = 0;
-            ATCommand_Send("AT+SIMEI?\r\n");
+            ATCommand_Send("AT+CGSN\r\n");
+        }
+
+        private void btn_simimei_Click(object sender, EventArgs e)
+        {
+            ATCommand_Send("AT+CIMI\r\n");
+        }
+
+        private void btn_read_band_Click(object sender, EventArgs e)
+        {
+            ATCommand_Send("AT+CNBP?\r\n");
         }
 
         private void btn_enEcho_Click(object sender, EventArgs e)
@@ -785,7 +866,7 @@ namespace SerialTest
             stateMachine = null;
             RxMsgISR = null;
             ATCommandState = 0;
-            ATCommand_Send("ATH\r\n");
+            ATCommand_Send("AT+CHUP\r\n");
         }
 
         private void btn_callAns_Click(object sender, EventArgs e)
@@ -1020,7 +1101,7 @@ namespace SerialTest
 
         private void btn_CallHangUp_Click(object sender, EventArgs e)
         {
-            ATCommand_Send("ATH\r\n");
+            ATCommand_Send("AT+CHUP\r\n");
         }
 
         private void btnAnswer_Click(object sender, EventArgs e)
@@ -1235,10 +1316,10 @@ namespace SerialTest
             }
             else
             {
-                Array.Copy(data, 0, rxBuf, rxLen, len);
-                rxLen += len;
+                
 
-                string result = Encoding.UTF8.GetString(rxBuf).Replace("\r", "").TrimEnd('\0');
+                string result = Encoding.UTF8.GetString(data).Replace("\r", "").TrimEnd('\0');
+                Console.WriteLine("rx: " + result);
                 switch (ATCommandState)
                 {
                     case 305:
@@ -1560,7 +1641,7 @@ namespace SerialTest
                         }
                         break;
                     case 314:
-                        AT_Command_Send_Time(mqtt_willMsg, 315, 330, 65535, 2000);
+                        AT_Command_Send_Time(mqtt_willMsg, 315, 330, 65535, 10000);
                         break;
                     case 330:
                         {
@@ -1699,9 +1780,8 @@ namespace SerialTest
             }
             else
             {
-                Array.Copy(data, 0, rxBuf, rxLen, len);
-                rxLen += len;
-                string result = Encoding.UTF8.GetString(rxBuf).Replace("\r", "").TrimEnd('\0');
+                
+                string result = Encoding.UTF8.GetString(data).Replace("\r", "").TrimEnd('\0');
                 switch (ATCommandState)
                 {
                     case 391:
@@ -2117,9 +2197,7 @@ namespace SerialTest
             }
             else
             {
-                Array.Copy(data, 0, rxBuf, rxLen, len);
-                rxLen += len;
-                string result = Encoding.UTF8.GetString(rxBuf).Replace("\r", "").TrimEnd('\0');
+                string result = Encoding.UTF8.GetString(data).Replace("\r", "").TrimEnd('\0');
                 switch (ATCommandState)
                 {
                     case 271:
@@ -2349,6 +2427,9 @@ namespace SerialTest
                 mqtt_PubRetained = checked_Pub_Retained_7020.Checked;
             }
         }
+
+
+
 
         #endregion
 

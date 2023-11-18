@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.IO.Ports;
 using System.Management;
+using System.Text;
 
 namespace COMPort
 {
@@ -128,10 +129,12 @@ namespace COMPort
         {
             PortName = setup.Port;
             BaudRate = setup.baudRate;
+
+            CloseCOM();
             try
             {
                 Open();
-                ReadTimeout = 200;
+                ReadTimeout = 50;
             }
             catch { }
             return IsOpen;
@@ -146,7 +149,7 @@ namespace COMPort
                     DiscardInBuffer();
                     Close();
                 }
-                catch { }
+                catch {  }
             }
         }
 
@@ -159,11 +162,41 @@ namespace COMPort
                     object sender,
                     SerialDataReceivedEventArgs e)
         {
-            byte[] data = new byte[2048];
-            int len = 0;
             SerialPort sp = (SerialPort)sender;
-            len = sp.Read(data, 0, 2048);
-            funcRxCallback(data, len);
+            bool exit = false;
+            do
+            {
+                try
+                {
+                    string temp = sp.ReadLine();
+                    if(temp.Length > 0)
+                    {
+                        byte[] bytes = Encoding.ASCII.GetBytes(temp + "\n");
+                        funcRxCallback(bytes, bytes.Length);
+                    }
+                }
+                catch (TimeoutException) {
+                    try
+                    {
+                        Console.WriteLine("TimeoutException");
+                        string temp = sp.ReadExisting();
+                        if(temp.Length > 0)
+                        {
+                            Console.WriteLine(temp);
+                            byte[] bytes = Encoding.ASCII.GetBytes(temp);
+                            funcRxCallback(bytes, bytes.Length);
+                        }
+                        else
+                        {
+                            exit = true;
+                        }
+                    }
+                    catch
+                    {
+                        exit = true;
+                    }
+                }
+            } while (!exit);
         }
     }
 }
