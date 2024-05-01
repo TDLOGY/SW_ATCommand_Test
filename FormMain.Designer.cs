@@ -42,8 +42,8 @@
             this.groupBox1 = new System.Windows.Forms.GroupBox();
             this.statusStrip1 = new System.Windows.Forms.StatusStrip();
             this.st_connection = new System.Windows.Forms.ToolStripStatusLabel();
-            this.st_DeviceModel = new System.Windows.Forms.ToolStripStatusLabel();
             this.st_Manufacture = new System.Windows.Forms.ToolStripStatusLabel();
+            this.st_DeviceModel = new System.Windows.Forms.ToolStripStatusLabel();
             this.toolStripStatusLabel1 = new System.Windows.Forms.ToolStripStatusLabel();
             this.tab_about = new System.Windows.Forms.TabPage();
             this.label26 = new System.Windows.Forms.Label();
@@ -120,6 +120,9 @@
             this.cb_ATCommand = new System.Windows.Forms.ComboBox();
             this.label3 = new System.Windows.Forms.Label();
             this.tab_Info = new System.Windows.Forms.TabPage();
+            this.btn_reload = new System.Windows.Forms.Button();
+            this.btn_usbesim = new System.Windows.Forms.Button();
+            this.btn_read_band = new System.Windows.Forms.Button();
             this.btn_simimei = new System.Windows.Forms.Button();
             this.btn_stopGPS = new System.Windows.Forms.Button();
             this.btn_GPS10s = new System.Windows.Forms.Button();
@@ -174,7 +177,6 @@
             this.txt_MQTT_broker_7020 = new System.Windows.Forms.TextBox();
             this.label31 = new System.Windows.Forms.Label();
             this.txt_MQTT_Port_7020 = new System.Windows.Forms.TextBox();
-            this.btn_read_band = new System.Windows.Forms.Button();
             this.groupConsole.SuspendLayout();
             this.groupBox1.SuspendLayout();
             this.statusStrip1.SuspendLayout();
@@ -333,14 +335,6 @@
             this.st_connection.Text = "Status: Disconnected";
             this.st_connection.TextAlign = System.Drawing.ContentAlignment.TopLeft;
             // 
-            // st_DeviceModel
-            // 
-            this.st_DeviceModel.AutoSize = false;
-            this.st_DeviceModel.Name = "st_DeviceModel";
-            this.st_DeviceModel.Size = new System.Drawing.Size(220, 20);
-            this.st_DeviceModel.Text = "Device Model:";
-            this.st_DeviceModel.TextAlign = System.Drawing.ContentAlignment.MiddleLeft;
-            // 
             // st_Manufacture
             // 
             this.st_Manufacture.AutoSize = false;
@@ -348,6 +342,14 @@
             this.st_Manufacture.Size = new System.Drawing.Size(200, 20);
             this.st_Manufacture.Text = "Manufacture:";
             this.st_Manufacture.TextAlign = System.Drawing.ContentAlignment.MiddleLeft;
+            // 
+            // st_DeviceModel
+            // 
+            this.st_DeviceModel.AutoSize = false;
+            this.st_DeviceModel.Name = "st_DeviceModel";
+            this.st_DeviceModel.Size = new System.Drawing.Size(220, 20);
+            this.st_DeviceModel.Text = "Device Model:";
+            this.st_DeviceModel.TextAlign = System.Drawing.ContentAlignment.MiddleLeft;
             // 
             // toolStripStatusLabel1
             // 
@@ -1164,6 +1166,8 @@
             // 
             // tab_Info
             // 
+            this.tab_Info.Controls.Add(this.btn_reload);
+            this.tab_Info.Controls.Add(this.btn_usbesim);
             this.tab_Info.Controls.Add(this.btn_read_band);
             this.tab_Info.Controls.Add(this.btn_simimei);
             this.tab_Info.Controls.Add(this.btn_stopGPS);
@@ -1192,6 +1196,38 @@
             this.tab_Info.TabIndex = 0;
             this.tab_Info.Text = "Info";
             this.tab_Info.UseVisualStyleBackColor = true;
+            // 
+            // btn_reload
+            // 
+            this.btn_reload.BackColor = System.Drawing.Color.Blue;
+            this.btn_reload.Location = new System.Drawing.Point(21, 509);
+            this.btn_reload.Name = "btn_reload";
+            this.btn_reload.Size = new System.Drawing.Size(179, 35);
+            this.btn_reload.TabIndex = 23;
+            this.btn_reload.Text = "reload";
+            this.btn_reload.UseVisualStyleBackColor = false;
+            this.btn_reload.Click += new System.EventHandler(this.btn_reload_Click);
+            // 
+            // btn_usbesim
+            // 
+            this.btn_usbesim.BackColor = System.Drawing.Color.Blue;
+            this.btn_usbesim.Location = new System.Drawing.Point(9, 613);
+            this.btn_usbesim.Name = "btn_usbesim";
+            this.btn_usbesim.Size = new System.Drawing.Size(179, 35);
+            this.btn_usbesim.TabIndex = 22;
+            this.btn_usbesim.Text = "USB eSIM Test";
+            this.btn_usbesim.UseVisualStyleBackColor = false;
+            this.btn_usbesim.Click += new System.EventHandler(this.btn_usbesim_Click);
+            // 
+            // btn_read_band
+            // 
+            this.btn_read_band.Location = new System.Drawing.Point(9, 306);
+            this.btn_read_band.Name = "btn_read_band";
+            this.btn_read_band.Size = new System.Drawing.Size(179, 35);
+            this.btn_read_band.TabIndex = 21;
+            this.btn_read_band.Text = "Read Band";
+            this.btn_read_band.UseVisualStyleBackColor = true;
+            this.btn_read_band.Click += new System.EventHandler(this.btn_read_band_Click);
             // 
             // btn_simimei
             // 
@@ -1765,16 +1801,6 @@
             this.txt_MQTT_Port_7020.TabIndex = 17;
             this.txt_MQTT_Port_7020.Text = "1883";
             // 
-            // btn_read_band
-            // 
-            this.btn_read_band.Location = new System.Drawing.Point(9, 306);
-            this.btn_read_band.Name = "btn_read_band";
-            this.btn_read_band.Size = new System.Drawing.Size(179, 35);
-            this.btn_read_band.TabIndex = 21;
-            this.btn_read_band.Text = "Read Band";
-            this.btn_read_band.UseVisualStyleBackColor = true;
-            this.btn_read_band.Click += new System.EventHandler(this.btn_read_band_Click);
-            // 
             // FormMain
             // 
             this.AutoScaleDimensions = new System.Drawing.SizeF(8F, 16F);
@@ -1970,6 +1996,8 @@
         private System.Windows.Forms.CheckBox checked_MQTT_cleansession_7020;
         private System.Windows.Forms.Button btn_simimei;
         private System.Windows.Forms.Button btn_read_band;
+        private System.Windows.Forms.Button btn_usbesim;
+        private System.Windows.Forms.Button btn_reload;
     }
 }
 

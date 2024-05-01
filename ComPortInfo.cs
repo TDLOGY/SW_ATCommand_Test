@@ -77,85 +77,97 @@ namespace COMPort
         }
     }
 
-    public class SerialCom:SerialPort
+    public class SerialCom
     {
         private Action<byte[], int> funcRxCallback;
+        private SerialPort sp = null;
         public SerialCom(Action<byte[], int> rxCallback)
         {
             funcRxCallback = rxCallback;
-            StopBits = StopBits.One;
-
-            if(rxCallback != null)
-            {
-                DataReceived += new SerialDataReceivedEventHandler(DataReceivedHandler);
-            }
         }
+
+        public void Write(byte[] buffer, int offset, int count)
+        {
+            try { 
+                sp.Write(buffer, offset, count);
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine("<<< catch : " + ex.ToString());
+            }
+}
 
         public bool Set_Port(string port)
         {
-            if(IsOpen)
+            if(sp.IsOpen)
             {
                 return false;
             }
 
-            PortName = port;
+            sp.PortName = port;
             return true;
         }
 
         public bool Set_Baudrate(int baudrate)
         {
-            if (IsOpen)
+            if (sp.IsOpen)
             {
                 return false;
             }
 
-            BaudRate = baudrate;
+            sp.BaudRate = baudrate;
             return true;
         }
 
         public bool OpenCOM(string port, int baudrate)
         {
-            PortName = port;
-            BaudRate = baudrate;
+            CloseCOM();
             try
             {
-                Open();
+                if(sp == null)
+                {
+
+                    sp = new SerialPort();
+                }
+                sp.ReadTimeout = 50;
+                sp.PortName = port;
+                sp.StopBits = StopBits.One;
+                sp.BaudRate = baudrate;
+                sp.DataReceived += new SerialDataReceivedEventHandler(this.DataReceivedHandler);
+                sp.Open();
             }
-            catch { }
-            return IsOpen;
+            catch (Exception ex)
+            {
+                Console.WriteLine("<<< catch : " + ex.ToString());
+            }
+            return sp.IsOpen;
         }
 
         public bool OpenCOM(COMPortSetup setup)
         {
-            PortName = setup.Port;
-            BaudRate = setup.baudRate;
-
-            CloseCOM();
-            try
-            {
-                Open();
-                ReadTimeout = 50;
-            }
-            catch { }
-            return IsOpen;
+            return OpenCOM(setup.Port, setup.baudRate);
         }
 
         public void CloseCOM()
         {
-            if(IsOpen)
+            if (sp == null) return;
+            try
             {
-                try
-                {
-                    DiscardInBuffer();
-                    Close();
-                }
-                catch {  }
+                sp.DtrEnable = false;
+                sp.RtsEnable = false;
+                sp.DiscardInBuffer();
+                sp.DiscardOutBuffer();
+                sp.Close();
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine("<<< catch : " + ex.ToString());
             }
         }
 
         public void Flush_rx()
         {
-            DiscardInBuffer();
+            sp.DiscardInBuffer();
         }
 
         private void DataReceivedHandler(
@@ -172,7 +184,10 @@ namespace COMPort
                     if(temp.Length > 0)
                     {
                         byte[] bytes = Encoding.ASCII.GetBytes(temp + "\n");
-                        funcRxCallback(bytes, bytes.Length);
+                        if(funcRxCallback != null)
+                        {
+                            funcRxCallback(bytes, bytes.Length);
+                        }
                     }
                 }
                 catch (TimeoutException) {
@@ -196,6 +211,14 @@ namespace COMPort
                         exit = true;
                     }
                 }
+                catch (System.IO.IOException)
+                {
+                    exit = true;
+                }
+                //finally
+                //{
+                //    exit = true;
+                //}
             } while (!exit);
         }
     }

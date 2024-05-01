@@ -153,6 +153,11 @@ namespace SerialTest
 
             listCOM.Items.Clear();
             int SelectedIndex = -1; int cnt = 0;
+
+            if(_listCOMPort.Count > 0)
+            {
+                SelectedIndex = 0;
+            }
             foreach (COMPortInfo port in _listCOMPort)
             {
                 listCOM.Items.Add(port.Name + " - " + port.Description);
@@ -219,8 +224,10 @@ namespace SerialTest
         {
             serial.CloseCOM();
             connected = false;
+
             connect.Text = "Connect";
             st_connection.Text = "Status: Disconnected";
+           
         }
 
         private void Connect_Click(object sender, EventArgs e)
@@ -410,16 +417,19 @@ namespace SerialTest
                     AT_Command_Send_Time("AT+CIMI\r\n", 25, 26, 65535, 2000);
                     break;
                 case 26:
-                    CSQ = 0;
-                    AT_Command_Send_Time("AT+CSQ\r\n", 27, 30, 28, 2000);
+                    AT_Command_Send_Time("AT+CICCID\r\n", 27, 99, 65535, 2000);
                     break;
                 case 28:
-                    if ((DateTime.Now - tickSend).TotalMilliseconds > 2000)
-                    {
-                        ATCommandState = 26;
-                    }
+                    CSQ = 0;
+                    AT_Command_Send_Time("AT+CSQ\r\n", 29, 32, 30, 2000);
                     break;
                 case 30:
+                    if ((DateTime.Now - tickSend).TotalMilliseconds > 2000)
+                    {
+                        ATCommandState = 28;
+                    }
+                    break;
+                case 32:
                     ATCommandState = 99;
                     break;
                 case 99:
@@ -430,6 +440,22 @@ namespace SerialTest
             }
         }
 
+
+        void write_file(string sim_imei)
+        {
+            string newFileName = "sim_imei.csv";
+
+            if (!File.Exists(newFileName))
+            {
+                File.AppendAllText(newFileName, "Time, Module IMEI, SIM IMEI, SIM ICCID\n");
+            }
+
+            File.AppendAllText(newFileName, sim_imei);
+        }
+
+        string module_imei = "";
+        string sim_imei = "";
+        string sim_CICCID = "";
         void AT_Command_MsgRx(byte[] data, int len)
         {
             string result = Encoding.UTF8.GetString(data).Replace("\r", "").TrimEnd('\0');
@@ -513,6 +539,18 @@ namespace SerialTest
                         temp1 = temp1.Replace("OK", "");
                         st_Manufacture_Set("Manufacturer: " + temp1);
                     }
+
+                    if (result.Contains("IMEI"))
+                    {
+                        string temp1 = result.Replace("IMEI", "");
+                        temp1 = temp1.Replace("\r", "");
+                        temp1 = temp1.Replace("\n", "");
+                        temp1 = temp1.Replace("OK", "");
+                        temp1 = temp1.Replace(":", "");
+                        temp1 = temp1.Replace(" ", "");
+                        module_imei = temp1;
+                    }
+                
                     break;
                 case 17:
                     if (result.Contains("OK"))
@@ -562,8 +600,40 @@ namespace SerialTest
                     {
                         ATCommandState = ATCommandState_NextSucess;
                     }
+                    {
+                        string temp = "";
+                        temp = result.Replace("OK", "");
+                        temp = temp.Replace("\n", "");
+                        temp = temp.Replace("\r", "");
+
+                        if(temp.Length > 10)
+                        {
+                            sim_imei = temp;
+                        }
+                    }
                     break;
                 case 27:
+                    if (result.Contains("OK"))
+                    {
+                        ATCommandState = ATCommandState_NextSucess;
+                    }
+                    {
+                        string temp1 = "";
+                        temp1 = result.Replace("OK", "");
+                        temp1 = temp1.Replace("+ICCID:", "");
+                        temp1 = temp1.Replace(" ", "");
+                        temp1 = temp1.Replace("\n", "");
+                        temp1 = temp1.Replace("\r", "");
+
+                        if (temp1.Length > 10)
+                        {
+                            sim_CICCID = temp1;
+                            string final = DateTime.Now.ToString("MM/dd/yyyy h:mm tt,") + module_imei + "," + sim_imei + "," + sim_CICCID + "\n";
+                            write_file(final);
+                        }
+                    }
+                    break;
+                case 29:
                     if (result.Contains("OK"))
                     {
                         ATCommandState = ATCommandState_NextSucess;
@@ -778,6 +848,90 @@ namespace SerialTest
             RxMsgISR = Info_MsgRx;
             ATCommandState = 0;
         }
+
+
+        private void eSIM_StateMachine()
+        {
+            if (ATCommandState < 100)
+            {
+                AT_Command_StateMachine();
+
+                if (ATCommandState == 99)
+                {
+                    ATCommandState = 204;
+                }
+            }
+            else
+            {
+                switch (ATCommandState)
+                {
+                    case 204:
+                        AT_Command_Send_Time("AT+DIALMODE=0\r\n", 205, 206, 65535, 2000);
+                        break;
+                    case 206:
+                        AT_Command_Send_Time("AT$MYCONFIG=\"usbnetmode\",0\r\n", 207, 65536, 65535, 2000);
+                        break;
+                    case 205:
+                    case 207:
+                        if ((DateTime.Now - tickSend).TotalSeconds > ATCommandTimeout)
+                        {
+                            ATCommandState = 255;
+                        }
+                        break;
+                    case 65535:
+                        ConsoleApend("Error Occur\n", Color.Red);
+                        ATCommandState = 65536;
+                        break;
+                    case 65536:
+                        break;
+                    default:
+                        ATCommandState = 65535;
+                        break;
+                }
+            }
+        }
+
+        private void eSIM_MsgRx(byte[] data, int len)
+        {
+            if (ATCommandState < 100)
+            {
+                AT_Command_MsgRx(data, len);
+            }
+            else
+            {
+                string result = Encoding.UTF8.GetString(data).Replace("\r", "").TrimEnd('\0');
+                switch (ATCommandState)
+                {
+                    case 205:
+                        if (result.Contains("OK"))
+                        {
+                            ATCommandState = ATCommandState_NextSucess;
+                        }
+                        break;
+                    case 207:
+                        if (result.Contains("OK"))
+                        {
+                            ATCommandState = ATCommandState_NextSucess;
+                            btn_reload_Click(null, null);
+                        }
+                        break;
+                    default:
+                        break;
+                }
+            }
+        }
+        private void btn_usbesim_Click(object sender, EventArgs e)
+        {
+            if (connected == false) 
+            {
+                COM_Port_Refesh();
+                Com_Connect();
+            }
+            stateMachine = eSIM_StateMachine;
+            RxMsgISR = eSIM_MsgRx;
+            ATCommandState = 0;
+        }
+
 
         private void btn_ReadBatt_Click(object sender, EventArgs e)
         {
@@ -2431,8 +2585,14 @@ namespace SerialTest
 
 
 
+
+
         #endregion
 
-
+        private void btn_reload_Click(object sender, EventArgs e)
+        {
+            System.Diagnostics.Process.Start(Application.ExecutablePath); // to start new instance of application
+            this.Close(); //to turn off current app
+        }
     }
 }
