@@ -2677,5 +2677,53 @@ namespace SerialTest
             ATCommandState = 0;
             ATCommand_Send("AT+QGPSLOC=0\r\n");
         }
+
+        private void lynq_rst_Click(object sender, EventArgs e)
+        {
+            stateMachine = null;
+            RxMsgISR = null;
+            ATCommandState = 0;
+            ATCommand_Send("AT+RESET\r\n");
+        }
+
+        private void lynq_lbs_Click(object sender, EventArgs e)
+        {
+            stateMachine = null;
+            RxMsgISR = null;
+            ATCommandState = 0;
+            ATCommand_Send("AT+GTPOS=2\r\n");
+        }
+
+        private void lynq_lbs_enable_Click(object sender, EventArgs e)
+        {
+            stateMachine = null;
+            RxMsgISR = null;
+            ATCommandState = 0;
+            ATCommand_Send("AT+GTPOS=1\r\n");
+        }
+
+        private void lynq_gps_on_Click(object sender, EventArgs e)
+        {
+            stateMachine = null;
+            RxMsgISR = null;
+            ATCommandState = 0;
+            ATCommand_Send("AT+MGPSC=1\r\n");
+        }
+
+        private void lynq_gps_start_Click(object sender, EventArgs e)
+        {
+            stateMachine = null;
+            RxMsgISR = null;
+            ATCommandState = 0;
+            ATCommand_Send("AT+GPSINIT=1\r\n");
+        }
+
+        private void lynq_gps_off_Click(object sender, EventArgs e)
+        {
+            stateMachine = null;
+            RxMsgISR = null;
+            ATCommandState = 0;
+            ATCommand_Send("AT+MGPSC=0\r\n");
+        }
     }
 }
