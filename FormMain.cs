@@ -17,7 +17,15 @@ namespace SerialTest
         string fileConfig = "config.xml";
         XML_Config Configuration;
 
+        enum Manufacturer
+        {
+            SIMCOM,
+            Quectel,
+            Lynq,
+            NeoWay
+        }
 
+        Manufacturer simManufacture = Manufacturer.SIMCOM;
 
         public FormMain()
         {
@@ -393,7 +401,7 @@ namespace SerialTest
                     AT_Command_Send_Time("AT\r\n", 1, 2, 0, 2000);
                     break;
                 case 2:
-                    AT_Command_Send_Time("ATE0\r\n", 1, 14, 0, 2000);
+                    AT_Command_Send_Time("ATE0\r\n", 1, 12, 0, 2000);
                     break;
                 case 8:
                     AT_Command_Send_Time("AT+CGMI\r\n", 9, 10, 65535, 2000);
@@ -402,10 +410,10 @@ namespace SerialTest
                     AT_Command_Send_Time("AT+CGMM\r\n", 11, 12, 65535, 2000);
                     break;
                 case 12:
-                    AT_Command_Send_Time("AT+CGSN\r\n", 13, 22, 65535, 2000);
+                    AT_Command_Send_Time("AT+CGSN\r\n", 13, 14, 65535, 2000);
                     break;
                 case 14:
-                    AT_Command_Send_Time("ATI\r\n", 15, 16, 65535, 2000);
+                    AT_Command_Send_Time("ATI\r\n", 15, 22, 65535, 2000);
                     break;
                 case 16:
                     AT_Command_Send_Time("AT+CNBP?\r\n", 17, 22, 65535, 2000);
@@ -417,19 +425,36 @@ namespace SerialTest
                     AT_Command_Send_Time("AT+CIMI\r\n", 25, 26, 65535, 2000);
                     break;
                 case 26:
-                    AT_Command_Send_Time("AT+CICCID\r\n", 27, 99, 65535, 2000);
-                    break;
-                case 28:
-                    CSQ = 0;
-                    AT_Command_Send_Time("AT+CSQ\r\n", 29, 32, 30, 2000);
-                    break;
-                case 30:
-                    if ((DateTime.Now - tickSend).TotalMilliseconds > 2000)
+                    if(simManufacture == Manufacturer.SIMCOM)
                     {
-                        ATCommandState = 28;
+                        AT_Command_Send_Time("AT+CICCID\r\n", 27, 38, 65535, 2000);
+                    }
+                    else if (simManufacture == Manufacturer.Quectel)
+                    {
+                        AT_Command_Send_Time("AT+QCCID\r\n", 29, 38, 65535, 2000);
+                    }
+                    else if (simManufacture == Manufacturer.Lynq)
+                    {
+                        AT_Command_Send_Time("AT+ICCID\r\n", 29, 38, 65535, 2000);
+                    }
+                    else
+                    {
+                        AT_Command_Send_Time("AT+CICCID\r\n", 27, 38, 65535, 2000);
                     }
                     break;
-                case 32:
+                case 28:
+                    break;
+                case 38:
+                    CSQ = 0;
+                    AT_Command_Send_Time("AT+CSQ\r\n", 39, 42, 40, 2000);
+                    break;
+                case 40:
+                    if ((DateTime.Now - tickSend).TotalMilliseconds > 2000)
+                    {
+                        ATCommandState = 38;
+                    }
+                    break;
+                case 42:
                     ATCommandState = 99;
                     break;
                 case 99:
@@ -522,6 +547,14 @@ namespace SerialTest
                         ATCommandState = ATCommandState_NextSucess;
                     }
 
+                    if (result.Contains("LYNQ"))
+                    {
+                        simManufacture = Manufacturer.Lynq;
+                    }
+                    if (result.Contains("Quectel"))
+                    {
+                        simManufacture = Manufacturer.Quectel;
+                    }
                     if (result.Contains("Model"))
                     {
                         string temp1 = result.Substring(result.IndexOf("Model") + 6);
@@ -617,6 +650,10 @@ namespace SerialTest
                     {
                         ATCommandState = ATCommandState_NextSucess;
                     }
+                    else if (result.Contains("ERROR"))
+                    {
+                        ATCommandState = ATCommandState_NextFail;
+                    }
                     {
                         string temp1 = "";
                         temp1 = result.Replace("OK", "");
@@ -634,6 +671,12 @@ namespace SerialTest
                     }
                     break;
                 case 29:
+                    if (result.Contains("OK"))
+                    {
+                        ATCommandState = ATCommandState_NextSucess;
+                    }
+                    break;
+                case 39:
                     if (result.Contains("OK"))
                     {
                         ATCommandState = ATCommandState_NextSucess;
@@ -700,7 +743,7 @@ namespace SerialTest
             {"AT+CGPSINFO", "Read GPS",""}
         };
 
-        const int MAX_CMD = 11;
+        const int MAX_CMD = 14;
         List<Button> listCmdButton = new List<Button>();
         List<TextBox> listCmdTxtBox = new List<TextBox>();
         XElement cmdConfig;
@@ -723,13 +766,13 @@ namespace SerialTest
             {
                 Button btn = new Button();
                 btn.Text = "Send";
-                btn.Location = new Point(280 , 20 + i * 30);
+                btn.Location = new Point(280 , 18 + i * 24);
                 btn.Size = new Size(70, 22);
                 btn.Click += onButtonEvt;
 
                 TextBox txtBox = new TextBox();
-                txtBox.Location = new Point(10, 20 + i * 30);
-                txtBox.Size = new Size(265, 26);
+                txtBox.Location = new Point(10, 18 + i * 24);
+                txtBox.Size = new Size(265, 24);
 
                 if(i < tempCmdConfig.Length)
                 {
@@ -2593,6 +2636,46 @@ namespace SerialTest
         {
             System.Diagnostics.Process.Start(Application.ExecutablePath); // to start new instance of application
             this.Close(); //to turn off current app
+        }
+
+        private void quectel_btn_rst_Click(object sender, EventArgs e)
+        {
+            stateMachine = null;
+            RxMsgISR = null;
+            ATCommandState = 0;
+            ATCommand_Send("AT+CFUN=1,1\r\n");
+        }
+
+        private void qt_gps_on_Click(object sender, EventArgs e)
+        {
+            stateMachine = null;
+            RxMsgISR = null;
+            ATCommandState = 0;
+            ATCommand_Send("AT+QGPS=1\r\n");
+        }
+
+        private void qt_enable_agps_Click(object sender, EventArgs e)
+        {
+            stateMachine = null;
+            RxMsgISR = null;
+            ATCommandState = 0;
+            ATCommand_Send("AT+QAGPS=1\r\n");
+        }
+
+        private void button6_Click(object sender, EventArgs e)
+        {
+            stateMachine = null;
+            RxMsgISR = null;
+            ATCommandState = 0;
+            ATCommand_Send("AT+QGPSGNMEA=\"RMC\"\r\n");
+        }
+
+        private void qt_gps_loc_Click(object sender, EventArgs e)
+        {
+            stateMachine = null;
+            RxMsgISR = null;
+            ATCommandState = 0;
+            ATCommand_Send("AT+QGPSLOC=0\r\n");
         }
     }
 }

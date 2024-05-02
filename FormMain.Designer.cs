@@ -177,6 +177,13 @@
             this.txt_MQTT_broker_7020 = new System.Windows.Forms.TextBox();
             this.label31 = new System.Windows.Forms.Label();
             this.txt_MQTT_Port_7020 = new System.Windows.Forms.TextBox();
+            this.groupBox10 = new System.Windows.Forms.GroupBox();
+            this.groupBox11 = new System.Windows.Forms.GroupBox();
+            this.qt_gps_on = new System.Windows.Forms.Button();
+            this.qt_enable_agps = new System.Windows.Forms.Button();
+            this.qt_gps_rmc = new System.Windows.Forms.Button();
+            this.qt_gps_loc = new System.Windows.Forms.Button();
+            this.quectel_btn_rst = new System.Windows.Forms.Button();
             this.groupConsole.SuspendLayout();
             this.groupBox1.SuspendLayout();
             this.statusStrip1.SuspendLayout();
@@ -195,6 +202,8 @@
             this.groupBox9.SuspendLayout();
             this.groupBox8.SuspendLayout();
             this.groupBox5.SuspendLayout();
+            this.groupBox10.SuspendLayout();
+            this.groupBox11.SuspendLayout();
             this.SuspendLayout();
             // 
             // console
@@ -1166,28 +1175,23 @@
             // 
             // tab_Info
             // 
+            this.tab_Info.Controls.Add(this.groupBox11);
+            this.tab_Info.Controls.Add(this.groupBox10);
             this.tab_Info.Controls.Add(this.btn_reload);
             this.tab_Info.Controls.Add(this.btn_usbesim);
-            this.tab_Info.Controls.Add(this.btn_read_band);
             this.tab_Info.Controls.Add(this.btn_simimei);
-            this.tab_Info.Controls.Add(this.btn_stopGPS);
-            this.tab_Info.Controls.Add(this.btn_GPS10s);
-            this.tab_Info.Controls.Add(this.btn_readGPS);
-            this.tab_Info.Controls.Add(this.btn_onGPS);
-            this.tab_Info.Controls.Add(this.btn_readLBS);
             this.tab_Info.Controls.Add(this.btn_FunctionOff);
             this.tab_Info.Controls.Add(this.btn_FuncOn);
             this.tab_Info.Controls.Add(this.btn_FuncCheck);
+            this.tab_Info.Controls.Add(this.btn_ReadBatt);
             this.tab_Info.Controls.Add(this.btn_callAns);
             this.tab_Info.Controls.Add(this.btn_callHang);
             this.tab_Info.Controls.Add(this.btn_DisEcho);
             this.tab_Info.Controls.Add(this.btn_enEcho);
-            this.tab_Info.Controls.Add(this.btn_Reset);
             this.tab_Info.Controls.Add(this.btn_ReadIMEI);
             this.tab_Info.Controls.Add(this.btn_CSQ);
             this.tab_Info.Controls.Add(this.btn_checkPin);
             this.tab_Info.Controls.Add(this.btn_ReadDeviceModel);
-            this.tab_Info.Controls.Add(this.btn_ReadBatt);
             this.tab_Info.Controls.Add(this.btn_ReadInfo);
             this.tab_Info.Location = new System.Drawing.Point(4, 25);
             this.tab_Info.Name = "tab_Info";
@@ -1199,21 +1203,21 @@
             // 
             // btn_reload
             // 
-            this.btn_reload.BackColor = System.Drawing.Color.Blue;
-            this.btn_reload.Location = new System.Drawing.Point(21, 509);
+            this.btn_reload.BackColor = System.Drawing.Color.LightSlateGray;
+            this.btn_reload.Location = new System.Drawing.Point(343, 19);
             this.btn_reload.Name = "btn_reload";
-            this.btn_reload.Size = new System.Drawing.Size(179, 35);
+            this.btn_reload.Size = new System.Drawing.Size(117, 35);
             this.btn_reload.TabIndex = 23;
-            this.btn_reload.Text = "reload";
+            this.btn_reload.Text = "Reload GUI";
             this.btn_reload.UseVisualStyleBackColor = false;
             this.btn_reload.Click += new System.EventHandler(this.btn_reload_Click);
             // 
             // btn_usbesim
             // 
             this.btn_usbesim.BackColor = System.Drawing.Color.Blue;
-            this.btn_usbesim.Location = new System.Drawing.Point(9, 613);
+            this.btn_usbesim.Location = new System.Drawing.Point(343, 60);
             this.btn_usbesim.Name = "btn_usbesim";
-            this.btn_usbesim.Size = new System.Drawing.Size(179, 35);
+            this.btn_usbesim.Size = new System.Drawing.Size(117, 35);
             this.btn_usbesim.TabIndex = 22;
             this.btn_usbesim.Text = "USB eSIM Test";
             this.btn_usbesim.UseVisualStyleBackColor = false;
@@ -1221,9 +1225,9 @@
             // 
             // btn_read_band
             // 
-            this.btn_read_band.Location = new System.Drawing.Point(9, 306);
+            this.btn_read_band.Location = new System.Drawing.Point(6, 62);
             this.btn_read_band.Name = "btn_read_band";
-            this.btn_read_band.Size = new System.Drawing.Size(179, 35);
+            this.btn_read_band.Size = new System.Drawing.Size(127, 35);
             this.btn_read_band.TabIndex = 21;
             this.btn_read_band.Text = "Read Band";
             this.btn_read_band.UseVisualStyleBackColor = true;
@@ -1241,9 +1245,9 @@
             // 
             // btn_stopGPS
             // 
-            this.btn_stopGPS.Location = new System.Drawing.Point(330, 572);
+            this.btn_stopGPS.Location = new System.Drawing.Point(6, 226);
             this.btn_stopGPS.Name = "btn_stopGPS";
-            this.btn_stopGPS.Size = new System.Drawing.Size(143, 35);
+            this.btn_stopGPS.Size = new System.Drawing.Size(127, 35);
             this.btn_stopGPS.TabIndex = 19;
             this.btn_stopGPS.Text = "Stop Read GPS";
             this.btn_stopGPS.UseVisualStyleBackColor = true;
@@ -1251,9 +1255,9 @@
             // 
             // btn_GPS10s
             // 
-            this.btn_GPS10s.Location = new System.Drawing.Point(330, 531);
+            this.btn_GPS10s.Location = new System.Drawing.Point(6, 185);
             this.btn_GPS10s.Name = "btn_GPS10s";
-            this.btn_GPS10s.Size = new System.Drawing.Size(143, 35);
+            this.btn_GPS10s.Size = new System.Drawing.Size(127, 35);
             this.btn_GPS10s.TabIndex = 18;
             this.btn_GPS10s.Text = "Read GPS 10s";
             this.btn_GPS10s.UseVisualStyleBackColor = true;
@@ -1261,9 +1265,9 @@
             // 
             // btn_readGPS
             // 
-            this.btn_readGPS.Location = new System.Drawing.Point(330, 490);
+            this.btn_readGPS.Location = new System.Drawing.Point(6, 144);
             this.btn_readGPS.Name = "btn_readGPS";
-            this.btn_readGPS.Size = new System.Drawing.Size(143, 35);
+            this.btn_readGPS.Size = new System.Drawing.Size(127, 35);
             this.btn_readGPS.TabIndex = 17;
             this.btn_readGPS.Text = "Read GPS";
             this.btn_readGPS.UseVisualStyleBackColor = true;
@@ -1271,9 +1275,9 @@
             // 
             // btn_onGPS
             // 
-            this.btn_onGPS.Location = new System.Drawing.Point(330, 449);
+            this.btn_onGPS.Location = new System.Drawing.Point(6, 103);
             this.btn_onGPS.Name = "btn_onGPS";
-            this.btn_onGPS.Size = new System.Drawing.Size(143, 35);
+            this.btn_onGPS.Size = new System.Drawing.Size(127, 35);
             this.btn_onGPS.TabIndex = 16;
             this.btn_onGPS.Text = "Turn On GPS";
             this.btn_onGPS.UseVisualStyleBackColor = true;
@@ -1281,9 +1285,9 @@
             // 
             // btn_readLBS
             // 
-            this.btn_readLBS.Location = new System.Drawing.Point(330, 613);
+            this.btn_readLBS.Location = new System.Drawing.Point(6, 267);
             this.btn_readLBS.Name = "btn_readLBS";
-            this.btn_readLBS.Size = new System.Drawing.Size(143, 35);
+            this.btn_readLBS.Size = new System.Drawing.Size(127, 35);
             this.btn_readLBS.TabIndex = 15;
             this.btn_readLBS.Text = "Read LBS";
             this.btn_readLBS.UseVisualStyleBackColor = true;
@@ -1291,27 +1295,29 @@
             // 
             // btn_FunctionOff
             // 
-            this.btn_FunctionOff.Location = new System.Drawing.Point(330, 183);
+            this.btn_FunctionOff.BackColor = System.Drawing.Color.DarkGray;
+            this.btn_FunctionOff.Location = new System.Drawing.Point(192, 142);
             this.btn_FunctionOff.Name = "btn_FunctionOff";
             this.btn_FunctionOff.Size = new System.Drawing.Size(143, 35);
             this.btn_FunctionOff.TabIndex = 14;
             this.btn_FunctionOff.Text = "Function Off";
-            this.btn_FunctionOff.UseVisualStyleBackColor = true;
+            this.btn_FunctionOff.UseVisualStyleBackColor = false;
             this.btn_FunctionOff.Click += new System.EventHandler(this.btn_FunctionOff_Click);
             // 
             // btn_FuncOn
             // 
-            this.btn_FuncOn.Location = new System.Drawing.Point(330, 142);
+            this.btn_FuncOn.BackColor = System.Drawing.Color.SpringGreen;
+            this.btn_FuncOn.Location = new System.Drawing.Point(192, 101);
             this.btn_FuncOn.Name = "btn_FuncOn";
             this.btn_FuncOn.Size = new System.Drawing.Size(143, 35);
             this.btn_FuncOn.TabIndex = 13;
             this.btn_FuncOn.Text = "Function On";
-            this.btn_FuncOn.UseVisualStyleBackColor = true;
+            this.btn_FuncOn.UseVisualStyleBackColor = false;
             this.btn_FuncOn.Click += new System.EventHandler(this.btn_FuncOn_Click);
             // 
             // btn_FuncCheck
             // 
-            this.btn_FuncCheck.Location = new System.Drawing.Point(332, 224);
+            this.btn_FuncCheck.Location = new System.Drawing.Point(192, 183);
             this.btn_FuncCheck.Name = "btn_FuncCheck";
             this.btn_FuncCheck.Size = new System.Drawing.Size(143, 35);
             this.btn_FuncCheck.TabIndex = 12;
@@ -1321,7 +1327,7 @@
             // 
             // btn_callAns
             // 
-            this.btn_callAns.Location = new System.Drawing.Point(330, 265);
+            this.btn_callAns.Location = new System.Drawing.Point(194, 224);
             this.btn_callAns.Name = "btn_callAns";
             this.btn_callAns.Size = new System.Drawing.Size(143, 35);
             this.btn_callAns.TabIndex = 11;
@@ -1331,7 +1337,7 @@
             // 
             // btn_callHang
             // 
-            this.btn_callHang.Location = new System.Drawing.Point(330, 306);
+            this.btn_callHang.Location = new System.Drawing.Point(192, 265);
             this.btn_callHang.Name = "btn_callHang";
             this.btn_callHang.Size = new System.Drawing.Size(143, 35);
             this.btn_callHang.TabIndex = 10;
@@ -1341,7 +1347,7 @@
             // 
             // btn_DisEcho
             // 
-            this.btn_DisEcho.Location = new System.Drawing.Point(332, 101);
+            this.btn_DisEcho.Location = new System.Drawing.Point(194, 60);
             this.btn_DisEcho.Name = "btn_DisEcho";
             this.btn_DisEcho.Size = new System.Drawing.Size(143, 35);
             this.btn_DisEcho.TabIndex = 9;
@@ -1351,7 +1357,7 @@
             // 
             // btn_enEcho
             // 
-            this.btn_enEcho.Location = new System.Drawing.Point(332, 60);
+            this.btn_enEcho.Location = new System.Drawing.Point(192, 19);
             this.btn_enEcho.Name = "btn_enEcho";
             this.btn_enEcho.Size = new System.Drawing.Size(143, 35);
             this.btn_enEcho.TabIndex = 8;
@@ -1362,9 +1368,9 @@
             // btn_Reset
             // 
             this.btn_Reset.BackColor = System.Drawing.Color.Tomato;
-            this.btn_Reset.Location = new System.Drawing.Point(332, 19);
+            this.btn_Reset.Location = new System.Drawing.Point(6, 21);
             this.btn_Reset.Name = "btn_Reset";
-            this.btn_Reset.Size = new System.Drawing.Size(143, 35);
+            this.btn_Reset.Size = new System.Drawing.Size(127, 35);
             this.btn_Reset.TabIndex = 7;
             this.btn_Reset.Text = "Reset";
             this.btn_Reset.UseVisualStyleBackColor = false;
@@ -1384,7 +1390,7 @@
             // 
             this.btn_CSQ.Location = new System.Drawing.Point(9, 142);
             this.btn_CSQ.Name = "btn_CSQ";
-            this.btn_CSQ.Size = new System.Drawing.Size(179, 35);
+            this.btn_CSQ.Size = new System.Drawing.Size(177, 35);
             this.btn_CSQ.TabIndex = 5;
             this.btn_CSQ.Text = "Signal Quality (AT+CSQ)";
             this.btn_CSQ.UseVisualStyleBackColor = true;
@@ -1801,6 +1807,87 @@
             this.txt_MQTT_Port_7020.TabIndex = 17;
             this.txt_MQTT_Port_7020.Text = "1883";
             // 
+            // groupBox10
+            // 
+            this.groupBox10.Controls.Add(this.btn_onGPS);
+            this.groupBox10.Controls.Add(this.btn_readLBS);
+            this.groupBox10.Controls.Add(this.btn_readGPS);
+            this.groupBox10.Controls.Add(this.btn_read_band);
+            this.groupBox10.Controls.Add(this.btn_GPS10s);
+            this.groupBox10.Controls.Add(this.btn_stopGPS);
+            this.groupBox10.Controls.Add(this.btn_Reset);
+            this.groupBox10.Location = new System.Drawing.Point(9, 347);
+            this.groupBox10.Name = "groupBox10";
+            this.groupBox10.Size = new System.Drawing.Size(144, 304);
+            this.groupBox10.TabIndex = 24;
+            this.groupBox10.TabStop = false;
+            this.groupBox10.Text = "SIMCOM";
+            // 
+            // groupBox11
+            // 
+            this.groupBox11.Controls.Add(this.qt_gps_on);
+            this.groupBox11.Controls.Add(this.qt_enable_agps);
+            this.groupBox11.Controls.Add(this.qt_gps_rmc);
+            this.groupBox11.Controls.Add(this.qt_gps_loc);
+            this.groupBox11.Controls.Add(this.quectel_btn_rst);
+            this.groupBox11.Location = new System.Drawing.Point(159, 350);
+            this.groupBox11.Name = "groupBox11";
+            this.groupBox11.Size = new System.Drawing.Size(159, 304);
+            this.groupBox11.TabIndex = 25;
+            this.groupBox11.TabStop = false;
+            this.groupBox11.Text = "Quectel";
+            // 
+            // qt_gps_on
+            // 
+            this.qt_gps_on.Location = new System.Drawing.Point(6, 62);
+            this.qt_gps_on.Name = "qt_gps_on";
+            this.qt_gps_on.Size = new System.Drawing.Size(147, 35);
+            this.qt_gps_on.TabIndex = 16;
+            this.qt_gps_on.Text = "Turn On GPS";
+            this.qt_gps_on.UseVisualStyleBackColor = true;
+            this.qt_gps_on.Click += new System.EventHandler(this.qt_gps_on_Click);
+            // 
+            // qt_enable_agps
+            // 
+            this.qt_enable_agps.Location = new System.Drawing.Point(6, 103);
+            this.qt_enable_agps.Name = "qt_enable_agps";
+            this.qt_enable_agps.Size = new System.Drawing.Size(147, 35);
+            this.qt_enable_agps.TabIndex = 17;
+            this.qt_enable_agps.Text = "Enable AGPS";
+            this.qt_enable_agps.UseVisualStyleBackColor = true;
+            this.qt_enable_agps.Click += new System.EventHandler(this.qt_enable_agps_Click);
+            // 
+            // qt_gps_rmc
+            // 
+            this.qt_gps_rmc.Location = new System.Drawing.Point(6, 144);
+            this.qt_gps_rmc.Name = "qt_gps_rmc";
+            this.qt_gps_rmc.Size = new System.Drawing.Size(147, 35);
+            this.qt_gps_rmc.TabIndex = 18;
+            this.qt_gps_rmc.Text = "GPS NMEA RMC";
+            this.qt_gps_rmc.UseVisualStyleBackColor = true;
+            this.qt_gps_rmc.Click += new System.EventHandler(this.button6_Click);
+            // 
+            // qt_gps_loc
+            // 
+            this.qt_gps_loc.Location = new System.Drawing.Point(6, 185);
+            this.qt_gps_loc.Name = "qt_gps_loc";
+            this.qt_gps_loc.Size = new System.Drawing.Size(147, 35);
+            this.qt_gps_loc.TabIndex = 19;
+            this.qt_gps_loc.Text = "GPS Location";
+            this.qt_gps_loc.UseVisualStyleBackColor = true;
+            this.qt_gps_loc.Click += new System.EventHandler(this.qt_gps_loc_Click);
+            // 
+            // quectel_btn_rst
+            // 
+            this.quectel_btn_rst.BackColor = System.Drawing.Color.Tomato;
+            this.quectel_btn_rst.Location = new System.Drawing.Point(6, 21);
+            this.quectel_btn_rst.Name = "quectel_btn_rst";
+            this.quectel_btn_rst.Size = new System.Drawing.Size(147, 35);
+            this.quectel_btn_rst.TabIndex = 7;
+            this.quectel_btn_rst.Text = "Reset";
+            this.quectel_btn_rst.UseVisualStyleBackColor = false;
+            this.quectel_btn_rst.Click += new System.EventHandler(this.quectel_btn_rst_Click);
+            // 
             // FormMain
             // 
             this.AutoScaleDimensions = new System.Drawing.SizeF(8F, 16F);
@@ -1844,6 +1931,8 @@
             this.groupBox8.PerformLayout();
             this.groupBox5.ResumeLayout(false);
             this.groupBox5.PerformLayout();
+            this.groupBox10.ResumeLayout(false);
+            this.groupBox11.ResumeLayout(false);
             this.ResumeLayout(false);
             this.PerformLayout();
 
@@ -1998,6 +2087,13 @@
         private System.Windows.Forms.Button btn_read_band;
         private System.Windows.Forms.Button btn_usbesim;
         private System.Windows.Forms.Button btn_reload;
+        private System.Windows.Forms.GroupBox groupBox10;
+        private System.Windows.Forms.GroupBox groupBox11;
+        private System.Windows.Forms.Button qt_gps_on;
+        private System.Windows.Forms.Button qt_enable_agps;
+        private System.Windows.Forms.Button qt_gps_rmc;
+        private System.Windows.Forms.Button qt_gps_loc;
+        private System.Windows.Forms.Button quectel_btn_rst;
     }
 }
 
