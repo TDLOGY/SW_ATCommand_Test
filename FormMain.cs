@@ -455,6 +455,9 @@ namespace SerialTest
                     }
                     break;
                 case 42:
+                    AT_Command_Send_Time("AT+CPSI?\r\n", 43, 44, 44, 2000);
+                    break;
+                case 44:
                     ATCommandState = 99;
                     break;
                 case 99:
@@ -705,7 +708,16 @@ namespace SerialTest
                         }
                     }
                     break;
-                
+                case 43:
+                    if (result.Contains("OK"))
+                    {
+                        ATCommandState = ATCommandState_NextSucess;
+                    }
+                    else if (result.Contains("ERROR"))
+                    {
+                        ATCommandState = ATCommandState_NextFail;
+                    }
+                    break;
                 default:
                     break;
             }
