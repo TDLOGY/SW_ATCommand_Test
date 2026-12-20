@@ -1,0 +1,46 @@
+name: GNSS / GPS Quick Diagnostic
+defaults:
+  timeout: 3000
+  on_fail: continue
+  expect_ok: true
+
+steps:
+  - name: AT Alive
+    send: AT
+    retry: 2
+    retry_delay: 500
+    on_fail: stop
+
+  - name: Module Model
+    send: AT+CGMM
+    print: "Model: $LAST"
+
+  - name: SIMCOM A76XX GNSS Power
+    send: AT+CGNSSPWR?
+    fail: ERROR
+    print: "A76XX GNSS: $LAST"
+
+  - name: SIMCOM A76XX GNSS Fix
+    send: AT+CGNSSINFO
+    fail: ERROR
+    print: "A76XX Fix: $LAST"
+
+  - name: SIM7600 GPS Status
+    send: AT+CGPS?
+    fail: ERROR
+    print: "SIM7600 GPS: $LAST"
+
+  - name: SIM7600 GPS Info
+    send: AT+CGPSINFO
+    fail: ERROR
+    print: "SIM7600 Fix: $LAST"
+
+  - name: Quectel GNSS Status
+    send: AT+QGPS?
+    fail: ERROR
+    print: "Quectel GNSS: $LAST"
+
+  - name: Quectel GNSS Location
+    send: AT+QGPSLOC=2
+    fail: [ERROR, "+CME ERROR:"]
+    print: "Quectel Fix: $LAST"

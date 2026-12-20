@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cctype>
 #include <cstdint>
+#include <cstdio>
 #include <cstdlib>
 
 namespace atcore {
@@ -241,6 +242,130 @@ std::string format_sim_imei_csv_row(std::string_view timestamp, const DeviceInfo
     row.append(info.sim_iccid);
     row.push_back('\n');
     return row;
+}
+
+std::optional<std::string> parse_cpin(std::string_view line) {
+    constexpr std::string_view kPrefix = "+CPIN:";
+    auto pos = line.find(kPrefix);
+    if (pos == std::string_view::npos) return std::nullopt;
+    std::string val = trim(line.substr(pos + kPrefix.size()));
+    if (val.empty()) return std::nullopt;
+    return val;
+}
+
+std::optional<std::string> parse_cops_operator(std::string_view line) {
+    constexpr std::string_view kPrefix = "+COPS:";
+    auto pos = line.find(kPrefix);
+    if (pos == std::string_view::npos) return std::nullopt;
+    auto q1 = line.find('"', pos + kPrefix.size());
+    if (q1 == std::string_view::npos) return std::nullopt;
+    auto q2 = line.find('"', q1 + 1);
+    if (q2 == std::string_view::npos || q2 <= q1 + 1) return std::nullopt;
+    return std::string(line.substr(q1 + 1, q2 - q1 - 1));
+}
+
+std::optional<std::string> parse_cgpaddr_ip(std::string_view line) {
+    constexpr std::string_view kPrefix = "+CGPADDR:";
+    auto pos = line.find(kPrefix);
+    if (pos == std::string_view::npos) return std::nullopt;
+    std::string_view rest = line.substr(pos + kPrefix.size());
+    auto comma = rest.find(',');
+    if (comma == std::string_view::npos) return std::nullopt;
+    std::string val = trim(rest.substr(comma + 1));
+    // Strip quotes if present, and stop at a second comma (dual-stack IPv4,IPv6)
+    auto second_comma = val.find(',');
+    if (second_comma != std::string::npos) {
+        val = trim(val.substr(0, second_comma));
+    }
+    if (val.size() >= 2 && val.front() == '"' && val.back() == '"') {
+        val = val.substr(1, val.size() - 2);
+    }
+    if (val.empty() || val == "0.0.0.0") return std::nullopt;
+    return val;
+}
+
+void update_device_info_from_line(std::string_view line, DeviceInfo& info) {
+    parse_ati_line(line, info);
+    if (auto mfr = parse_cgmi(line); mfr.has_value()) {
+        info.manufacturer_name = std::move(*mfr);
+    }
+    if (auto mdl = parse_cgmm(line); mdl.has_value()) {
+        info.model = std::move(*mdl);
+    }
+    if (auto csq = parse_csq(line); csq.has_value()) {
+        info.csq = *csq;
+        info.csq_valid = true;
+    }
+    if (auto pin = parse_cpin(line); pin.has_value()) {
+        info.sim_status = std::move(*pin);
+    }
+    if (auto op = parse_cops_operator(line); op.has_value()) {
+        info.operator_name = std::move(*op);
+    }
+    if (auto ip = parse_cgpaddr_ip(line); ip.has_value()) {
+        info.ip_address = std::move(*ip);
+    }
+    if (auto pos = line.find("+CPSI:"); pos != std::string_view::npos) {
+        std::string rest = trim(line.substr(pos + 6));
+        if (!rest.empty()) {
+            info.cpsi = rest;
+            auto comma = rest.find(',');
+            info.rat = trim(comma == std::string::npos ? std::string_view(rest) : std::string_view(rest).substr(0, comma));
+        }
+    }
+    if (auto pos = line.find("+QNWINFO:"); pos != std::string_view::npos) {
+        auto q1 = line.find('"', pos + 9);
+        if (q1 != std::string_view::npos) {
+            auto q2 = line.find('"', q1 + 1);
+            if (q2 != std::string_view::npos && q2 > q1 + 1) {
+                info.rat = std::string(line.substr(q1 + 1, q2 - q1 - 1));
+            }
+        }
+    }
+    // Capture bare 15-digit IMEI from AT+CGSN if not yet known
+    if (info.module_imei.empty()) {
+        std::string t = trim(line);
+        if (t.size() == 15 && is_all_digits(t)) {
+            info.module_imei = std::move(t);
+        }
+    }
+}
+
+std::optional<std::vector<uint8_t>> parse_hex_bytes(std::string_view hex_text) {
+    std::string cleaned;
+    cleaned.reserve(hex_text.size());
+    for (size_t i = 0; i < hex_text.size(); ++i) {
+        unsigned char c = static_cast<unsigned char>(hex_text[i]);
+        if (std::isspace(c) || c == ',' || c == ':' || c == '-') continue;
+        if (c == '0' && i + 1 < hex_text.size() && (hex_text[i + 1] == 'x' || hex_text[i + 1] == 'X')) {
+            ++i;
+            continue;
+        }
+        if (!std::isxdigit(c)) return std::nullopt;
+        cleaned.push_back(static_cast<char>(c));
+    }
+    if (cleaned.empty() || (cleaned.size() % 2) != 0) return std::nullopt;
+
+    std::vector<uint8_t> out;
+    out.reserve(cleaned.size() / 2);
+    for (size_t i = 0; i < cleaned.size(); i += 2) {
+        char buf[3] = {cleaned[i], cleaned[i + 1], '\0'};
+        unsigned long val = std::strtoul(buf, nullptr, 16);
+        out.push_back(static_cast<uint8_t>(val & 0xFFu));
+    }
+    return out;
+}
+
+std::string format_hex_bytes(std::string_view data) {
+    std::string out;
+    out.reserve(data.size() * 3);
+    char buf[4];
+    for (size_t i = 0; i < data.size(); ++i) {
+        if (i > 0) out.push_back(' ');
+        std::snprintf(buf, sizeof(buf), "%02X", static_cast<unsigned char>(data[i]));
+        out.append(buf, 2);
+    }
+    return out;
 }
 
 }  // namespace atcore

@@ -108,6 +108,7 @@ jobs:
           rm -rf "${STAGE_DIR}" dist
           mkdir -p "${STAGE_DIR}/scripts"
           cp build/windows-ucrt64/AT_Command_Test.exe "${STAGE_DIR}/"
+          strip --strip-all "${STAGE_DIR}/AT_Command_Test.exe"
           cp build/windows-ucrt64/*.dll "${STAGE_DIR}/"
           cp scripts/*.yaml "${STAGE_DIR}/scripts/"
           cp README.md GUIDELINE.md "${STAGE_DIR}/"

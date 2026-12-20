@@ -126,4 +126,26 @@ const std::vector<QuickCommandButton>& lynq_quick_commands() {
     return kButtons;
 }
 
+const std::vector<QuickCommandButton>& gnss_http_fs_quick_commands() {
+    static const std::vector<QuickCommandButton> kButtons = {
+        {"GNSS On (A76XX)", "AT+CGNSSPWR=1\r\n"},
+        {"GNSS Info (A76XX)", "AT+CGNSSINFO\r\n"},
+        {"GNSS Off (A76XX)", "AT+CGNSSPWR=0\r\n"},
+        {"GNSS On (Quectel)", "AT+QGPS=1\r\n"},
+        {"GNSS Loc (Quectel)", "AT+QGPSLOC=2\r\n"},
+        {"GNSS Off (Quectel)", "AT+QGPSEND\r\n"},
+        {"PDP Contexts", "AT+CGDCONT?\r\n"},
+        {"PDP IP (CGPADDR)", "AT+CGPADDR\r\n"},
+        {"Ping 8.8.8.8 (SIM)", "AT+CPING=\"8.8.8.8\",1,4,64,1000,10000,255\r\n"},
+        {"Ping 8.8.8.8 (QCT)", "AT+QPING=1,\"8.8.8.8\",4,4\r\n"},
+        {"HTTP Init (SIM)", "AT+HTTPINIT\r\n"},
+        {"HTTP Term (SIM)", "AT+HTTPTERM\r\n"},
+        {"FS List (SIM)", "AT+FSLS\r\n"},
+        {"FS Mem (SIM)", "AT+FSMEM\r\n"},
+        {"FS List (Quectel)", "AT+QFLST=\"*\"\r\n"},
+        {"FS Space (Quectel)", "AT+QFLDS=\"UFS\"\r\n"},
+    };
+    return kButtons;
+}
+
 }  // namespace atcore

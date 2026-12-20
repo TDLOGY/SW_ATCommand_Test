@@ -74,7 +74,13 @@ private:
     void render_tab_mqtt();
     void render_tab_about();
     void render_console();
+    void render_telemetry_bar();
     void render_status_bar();
+
+    void handle_auto_reconnect();
+    void handle_script_loop();
+    void send_console_input();
+    std::string build_timestamp_slug() const;
 
     atplatform::SteadyClock clock_;
     atplatform::StdFileSystem fs_;
@@ -99,6 +105,13 @@ private:
     std::vector<atplatform::SerialPortInfo> ports_;
     int selected_port_idx_ = -1;
     int selected_baud_idx_ = 2;  // 115200
+    bool dtr_enabled_ = true;
+    bool rts_enabled_ = true;
+    bool auto_reconnect_ = false;
+    bool want_connected_ = false;
+    std::string last_connected_port_;
+    int last_connected_baud_ = 115200;
+    int64_t last_reconnect_check_ms_ = 0;
 
     // Scripts & Info tab
     std::vector<ScriptPreset> script_presets_;
@@ -108,6 +121,14 @@ private:
     std::string script_text_;
     std::string script_parse_error_;
     std::shared_ptr<atcore::ScriptReport> script_report_;
+    int script_loop_count_ = 1;
+    int script_loop_total_ = 1;
+    int script_loop_current_ = 0;
+    int script_loop_passed_ = 0;
+    int script_loop_failed_ = 0;
+    bool script_loop_active_ = false;
+    std::string script_loop_source_;
+    std::string script_loop_base_dir_;
 
     // Commands tab
     int selected_catalog_idx_ = 0;
@@ -152,16 +173,33 @@ private:
 
     bool has_console_selection() const;
     void clear_console_selection();
+    std::string format_visible_line(int visible_idx) const;
     std::string get_console_selected_text() const;
+    void rebuild_filtered_console();
 
     bool console_auto_scroll_ = true;
     bool console_timestamps_ = false;
+    bool console_hex_view_ = false;
+    bool console_show_tx_ = true;
+    bool console_show_rx_ = true;
+    bool console_show_err_ = true;
+    bool console_show_sys_ = true;
+    std::string console_filter_;
     uint64_t cached_console_version_ = 0;
     uint64_t cached_console_trim_offset_ = 0;
     std::vector<ConsoleLine> cached_console_lines_;
+    std::vector<int> filtered_console_indices_;
     bool console_selecting_ = false;
     ConsolePos console_sel_anchor_{};
     ConsolePos console_sel_cursor_{};
+
+    // Quick send bar under console
+    std::string console_input_;
+    int console_line_ending_idx_ = 0;  // 0: CRLF, 1: CR, 2: LF, 3: None
+    bool console_send_hex_ = false;
+    std::vector<std::string> console_history_;
+    int console_history_pos_ = -1;
+    std::string console_history_draft_;
 };
 
 }  // namespace atui

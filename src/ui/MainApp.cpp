@@ -27,6 +27,8 @@ constexpr std::array<int, 4> kBaudRates = {9600, 57600, 115200, 921600};
 constexpr std::array<const char*, 4> kBaudLabels = {"9600", "57600", "115200", "921600"};
 constexpr std::array<const char*, 3> kMqttModes = {"MQTT", "TCP-MQTT", "MQTTS"};
 constexpr std::array<const char*, 2> kQosLabels = {"0", "1"};
+constexpr std::array<const char*, 4> kLineEndingLabels = {"CRLF", "CR", "LF", "None"};
+constexpr std::array<const char*, 4> kLineEndingValues = {"\r\n", "\r", "\n", ""};
 
 // Light Mode semantic colors
 constexpr ImVec4 kAccentBlue      = ImVec4(0.145f, 0.388f, 0.922f, 1.0f);  // #2563EB
@@ -130,9 +132,22 @@ std::string trim_crlf(std::string_view sv) {
     return std::string(sv);
 }
 
-std::string format_console_line_text(const ConsoleLine& line, bool with_timestamps) {
-    if (!with_timestamps) return line.text;
-    return "[" + line.timestamp + "] " + line.text;
+bool contains_icase(std::string_view haystack, std::string_view needle) {
+    if (needle.empty()) return true;
+    auto it = std::search(
+        haystack.begin(), haystack.end(),
+        needle.begin(), needle.end(),
+        [](char a, char b) {
+            return std::tolower(static_cast<unsigned char>(a)) ==
+                   std::tolower(static_cast<unsigned char>(b));
+        });
+    return it != haystack.end();
+}
+
+std::string format_console_line_text(const ConsoleLine& line, bool with_timestamps, bool hex_view) {
+    std::string body = hex_view ? atcore::format_hex_bytes(line.text) : line.text;
+    if (!with_timestamps) return body;
+    return "[" + line.timestamp + "] " + body;
 }
 
 size_t utf8_next_char(const std::string& s, size_t pos) {
@@ -435,6 +450,128 @@ void MainApp::apply_theme(float ui_scale) {
 
 void MainApp::tick() {
     engine_.tick();
+    handle_auto_reconnect();
+    handle_script_loop();
+}
+
+std::string MainApp::build_timestamp_slug() const {
+    std::string ts = clock_.format_csv_timestamp();
+    std::string out;
+    out.reserve(ts.size());
+    for (char c : ts) {
+        if (std::isdigit(static_cast<unsigned char>(c))) {
+            out.push_back(c);
+        } else if (c == ' ') {
+            out.push_back('_');
+        }
+    }
+    return out.empty() ? "report" : out;
+}
+
+void MainApp::handle_auto_reconnect() {
+    if (!auto_reconnect_ || !want_connected_ || last_connected_port_.empty()) return;
+    const int64_t now = clock_.now_ms();
+    if (now - last_reconnect_check_ms_ < 1000) return;
+    last_reconnect_check_ms_ = now;
+
+    auto current_ports = atplatform::enumerate_serial_ports();
+    bool port_present = false;
+    int found_idx = -1;
+    for (size_t i = 0; i < current_ports.size(); ++i) {
+        if (current_ports[i].name == last_connected_port_) {
+            port_present = true;
+            found_idx = static_cast<int>(i);
+            break;
+        }
+    }
+
+    if (serial_->is_open() && !port_present) {
+        engine_.stop();
+        serial_->close();
+        log_sink_.log(atcore::LogLevel::Error,
+                      "[AUTO-RECONNECT] Port lost: " + last_connected_port_ + ". Waiting...\n");
+    } else if (!serial_->is_open() && port_present) {
+        ports_ = std::move(current_ports);
+        selected_port_idx_ = found_idx;
+        if (serial_->open(last_connected_port_, last_connected_baud_)) {
+            serial_->flush_rx();
+            serial_->set_dtr(dtr_enabled_);
+            serial_->set_rts(rts_enabled_);
+            log_sink_.log(atcore::LogLevel::Rx,
+                          "[AUTO-RECONNECT] Reconnected to " + last_connected_port_ + " @ " +
+                              std::to_string(last_connected_baud_) + "\n");
+        }
+    }
+}
+
+void MainApp::handle_script_loop() {
+    if (!script_loop_active_) return;
+    const auto st = engine_.status();
+    if (st == atcore::EngineStatus::Running || st == atcore::EngineStatus::WaitingInteractive) {
+        return;
+    }
+
+    if (st == atcore::EngineStatus::Cancelled) {
+        script_loop_active_ = false;
+        return;
+    }
+
+    if (st == atcore::EngineStatus::Completed && script_report_ && script_report_->all_passed()) {
+        ++script_loop_passed_;
+    } else {
+        ++script_loop_failed_;
+    }
+
+    if (script_loop_current_ < script_loop_total_ && serial_->is_open()) {
+        auto parsed = atcore::parse_test_script(script_loop_source_, script_loop_base_dir_);
+        if (parsed.ok) {
+            ++script_loop_current_;
+            script_report_ = std::make_shared<atcore::ScriptReport>();
+            serial_->flush_rx();
+            log_sink_.log(atcore::LogLevel::System,
+                          "[SCRIPT LOOP] Starting iteration " + std::to_string(script_loop_current_) +
+                              "/" + std::to_string(script_loop_total_) + "\n");
+            engine_.start(atcore::make_test_script_workflow(std::move(parsed.script), script_report_, false));
+            return;
+        }
+    }
+
+    script_loop_active_ = false;
+    if (script_loop_total_ > 1) {
+        log_sink_.log(atcore::LogLevel::System,
+                      "[SCRIPT BATCH] Done " + std::to_string(script_loop_current_) + "/" +
+                          std::to_string(script_loop_total_) + " loops (" +
+                          std::to_string(script_loop_passed_) + " passed, " +
+                          std::to_string(script_loop_failed_) + " failed)\n");
+    }
+}
+
+void MainApp::send_console_input() {
+    if (console_input_.empty()) return;
+
+    if (console_history_.empty() || console_history_.back() != console_input_) {
+        console_history_.push_back(console_input_);
+        if (console_history_.size() > 100) {
+            console_history_.erase(console_history_.begin());
+        }
+    }
+    console_history_pos_ = -1;
+    console_history_draft_.clear();
+
+    if (console_send_hex_) {
+        auto bytes = atcore::parse_hex_bytes(console_input_);
+        if (!bytes.has_value()) {
+            log_sink_.log(atcore::LogLevel::Error,
+                          "Invalid HEX input (use pairs like: 41 54 0D 0A or 1A)\n");
+            return;
+        }
+        std::string label = "[HEX] " + atcore::format_hex_bytes(
+            std::string_view(reinterpret_cast<const char*>(bytes->data()), bytes->size())) + "\n";
+        engine_.send_bytes(*bytes, label);
+    } else {
+        engine_.send_raw(console_input_ + kLineEndingValues[console_line_ending_idx_]);
+    }
+    console_input_.clear();
 }
 
 std::string MainApp::generate_random_id() const {
@@ -534,19 +671,29 @@ void MainApp::connect_selected() {
     config_.baudrate = baud;
     save_config();
 
+    script_loop_active_ = false;
     engine_.stop();
     engine_.reset(true);
     mqtt_handle_->clear();
 
     if (serial_->open(port, baud)) {
         serial_->flush_rx();
+        serial_->set_dtr(dtr_enabled_);
+        serial_->set_rts(rts_enabled_);
+        want_connected_ = true;
+        last_connected_port_ = port;
+        last_connected_baud_ = baud;
+        last_reconnect_check_ms_ = clock_.now_ms();
         log_sink_.log(atcore::LogLevel::Rx, "Connected to " + port + " @ " + std::to_string(baud) + "\n");
     } else {
+        want_connected_ = false;
         log_sink_.log(atcore::LogLevel::Error, "Connect Failed, please check serial port: " + port + "\n");
     }
 }
 
 void MainApp::disconnect() {
+    want_connected_ = false;
+    script_loop_active_ = false;
     engine_.stop();
     serial_->close();
     engine_.reset(true);
@@ -571,11 +718,12 @@ void MainApp::render() {
     ImGui::Begin("RootWindow", nullptr, kRootFlags);
 
     const float gap = ImGui::GetStyle().ItemSpacing.y;
-    const float status_bar_h = s(36.0f);
+    const float telemetry_bar_h = s(32.0f);
+    const float status_bar_h = s(34.0f);
 
     render_connection_bar();
 
-    const float body_h = std::max(s(160.0f), ImGui::GetContentRegionAvail().y - status_bar_h - gap);
+    const float body_h = std::max(s(160.0f), ImGui::GetContentRegionAvail().y - telemetry_bar_h - status_bar_h - gap * 2.0f);
     const float avail_w = ImGui::GetContentRegionAvail().x;
     const float splitter_w = s(8.0f);
     const float min_left = s(360.0f);
@@ -602,6 +750,7 @@ void MainApp::render() {
     render_console();
     ImGui::EndChild();
 
+    render_telemetry_bar();
     render_status_bar();
 
     ImGui::End();
@@ -619,14 +768,16 @@ void MainApp::render_connection_bar() {
     ImGui::TextUnformatted("AT Command Test");
     if (font_title_bold_) ImGui::PopFont();
 
-    ImGui::SameLine(0.0f, s(14.0f));
+    ImGui::SameLine(0.0f, s(12.0f));
     ImGui::TextDisabled("Port");
     ImGui::SameLine();
 
     const bool running = (engine_.status() == atcore::EngineStatus::Running ||
                           engine_.status() == atcore::EngineStatus::WaitingInteractive);
-    const float right_controls_w = s(running ? 430.0f : 362.0f);
-    const float port_w = std::max(s(140.0f), ImGui::GetContentRegionAvail().x - right_controls_w);
+    float right_controls_w = s(426.0f);
+    if (is_open) right_controls_w += s(104.0f);
+    if (running) right_controls_w += s(66.0f);
+    const float port_w = std::max(s(120.0f), ImGui::GetContentRegionAvail().x - right_controls_w);
     ImGui::SetNextItemWidth(port_w);
     const char* port_preview = (selected_port_idx_ >= 0 && selected_port_idx_ < static_cast<int>(ports_.size()))
                                    ? ports_[selected_port_idx_].description.c_str()
@@ -652,26 +803,44 @@ void MainApp::render_connection_bar() {
     ImGui::SameLine();
     ImGui::TextDisabled("Baud");
     ImGui::SameLine();
-    ImGui::SetNextItemWidth(s(92.0f));
+    ImGui::SetNextItemWidth(s(88.0f));
     if (ImGui::Combo("##baud_combo", &selected_baud_idx_, kBaudLabels.data(), static_cast<int>(kBaudLabels.size()))) {
         config_.baudrate = kBaudRates[selected_baud_idx_];
         save_config();
     }
 
     ImGui::SameLine();
+    ImGui::Checkbox("Auto", &auto_reconnect_);
+    if (ImGui::IsItemHovered(ImGuiHoveredFlags_DelayShort)) {
+        ImGui::SetTooltip("Auto-reconnect when USB COM port resets or hot-plugs");
+    }
+
+    if (is_open) {
+        ImGui::SameLine();
+        if (ImGui::Checkbox("DTR", &dtr_enabled_)) {
+            serial_->set_dtr(dtr_enabled_);
+        }
+        ImGui::SameLine();
+        if (ImGui::Checkbox("RTS", &rts_enabled_)) {
+            serial_->set_rts(rts_enabled_);
+        }
+    }
+
+    ImGui::SameLine();
     if (!is_open) {
-        if (styled_button("Connect", kAccentBlue, kAccentBlueHover, kAccentBlueAct, ImVec2(s(96.0f), 0.0f))) {
+        if (styled_button("Connect", kAccentBlue, kAccentBlueHover, kAccentBlueAct, ImVec2(s(92.0f), 0.0f))) {
             connect_selected();
         }
     } else {
-        if (styled_button("Disconnect", kDangerRed, kDangerRedHover, kDangerRedAct, ImVec2(s(96.0f), 0.0f))) {
+        if (styled_button("Disconnect", kDangerRed, kDangerRedHover, kDangerRedAct, ImVec2(s(92.0f), 0.0f))) {
             disconnect();
         }
     }
 
     if (running) {
         ImGui::SameLine();
-        if (styled_button("Stop", kDangerRed, kDangerRedHover, kDangerRedAct, ImVec2(s(60.0f), 0.0f))) {
+        if (styled_button("Stop", kDangerRed, kDangerRedHover, kDangerRedAct, ImVec2(s(58.0f), 0.0f))) {
+            script_loop_active_ = false;
             engine_.stop();
         }
     }
@@ -752,7 +921,8 @@ void MainApp::render_tab_scripts_info() {
     }
 
     // Action row
-    if (styled_button("Run Script", kAccentBlue, kAccentBlueHover, kAccentBlueAct, ImVec2(s(110.0f), 0.0f))) {
+    if (styled_button("Run Script", kAccentBlue, kAccentBlueHover, kAccentBlueAct, ImVec2(s(100.0f), 0.0f))) {
+        script_loop_active_ = false;
         engine_.stop();
         if (!serial_->is_open()) {
             script_parse_error_ = "Serial port is not connected. Please open a port first.";
@@ -765,6 +935,14 @@ void MainApp::render_tab_scripts_info() {
                 log_sink_.log(atcore::LogLevel::Error, "[SCRIPT PARSE] " + script_parse_error_ + "\n");
             } else {
                 script_parse_error_.clear();
+                script_loop_count_ = std::clamp(script_loop_count_, 1, 9999);
+                script_loop_total_ = script_loop_count_;
+                script_loop_current_ = 1;
+                script_loop_passed_ = 0;
+                script_loop_failed_ = 0;
+                script_loop_source_ = script_text_;
+                script_loop_base_dir_ = base_dir;
+                script_loop_active_ = true;
                 script_report_ = std::make_shared<atcore::ScriptReport>();
                 serial_->flush_rx();
                 engine_.start(atcore::make_test_script_workflow(std::move(parsed.script), script_report_, false));
@@ -772,8 +950,23 @@ void MainApp::render_tab_scripts_info() {
         }
     }
     ImGui::SameLine();
-    if (styled_button("Stop##script", kDangerRed, kDangerRedHover, kDangerRedAct, ImVec2(s(68.0f), 0.0f))) {
+    if (styled_button("Stop##script", kDangerRed, kDangerRedHover, kDangerRedAct, ImVec2(s(62.0f), 0.0f))) {
+        script_loop_active_ = false;
         engine_.stop();
+    }
+    ImGui::SameLine();
+    ImGui::AlignTextToFramePadding();
+    ImGui::TextDisabled("Loops");
+    ImGui::SameLine();
+    ImGui::SetNextItemWidth(s(76.0f));
+    if (ImGui::InputInt("##script_loops", &script_loop_count_)) {
+        script_loop_count_ = std::clamp(script_loop_count_, 1, 9999);
+    }
+    if (script_loop_total_ > 1 && (script_loop_active_ || script_loop_current_ > 0)) {
+        ImGui::SameLine();
+        ImGui::TextColored(kAccentBlue, "Loop %d/%d (P:%d F:%d)",
+                           script_loop_current_, script_loop_total_,
+                           script_loop_passed_, script_loop_failed_);
     }
 
     if (!script_parse_error_.empty()) {
@@ -792,11 +985,20 @@ void MainApp::render_tab_scripts_info() {
 
     // Export row
     const bool has_results = (script_report_ && !script_report_->results.empty());
-    ImGui::SetNextItemWidth(-s(186.0f));
+    ImGui::SetNextItemWidth(-s(268.0f));
     ImGui::InputText("##export_path", &report_export_path_);
     ImGui::SameLine();
+    if (ImGui::Button("IMEI Name", ImVec2(s(78.0f), 0.0f))) {
+        const std::string& imei = engine_.device_info().module_imei;
+        const std::string prefix = imei.empty() ? "report" : imei;
+        report_export_path_ = prefix + "_" + build_timestamp_slug() + ".txt";
+    }
+    if (ImGui::IsItemHovered(ImGuiHoveredFlags_DelayShort)) {
+        ImGui::SetTooltip("Auto-name report file using detected IMEI and timestamp");
+    }
+    ImGui::SameLine();
     ImGui::BeginDisabled(!has_results);
-    if (ImGui::Button("Export .txt", ImVec2(s(85.0f), 0.0f))) {
+    if (ImGui::Button("Export .txt", ImVec2(s(84.0f), 0.0f))) {
         if (fs_.write_text(report_export_path_, script_report_->format_text())) {
             log_sink_.log(atcore::LogLevel::System, "Report exported to " + report_export_path_ + "\n");
         } else {
@@ -804,7 +1006,7 @@ void MainApp::render_tab_scripts_info() {
         }
     }
     ImGui::SameLine();
-    if (ImGui::Button("Export .csv", ImVec2(s(85.0f), 0.0f))) {
+    if (ImGui::Button("Export .csv", ImVec2(s(84.0f), 0.0f))) {
         std::filesystem::path p(report_export_path_);
         if (p.extension() == ".txt") {
             p.replace_extension(".csv");
@@ -925,6 +1127,11 @@ void MainApp::render_tab_quick_at() {
     ImGui::Spacing();
     if (ImGui::CollapsingHeader("LYNQ")) {
         render_quick_grid("QuickLynq", atcore::lynq_quick_commands(), engine_);
+    }
+
+    ImGui::Spacing();
+    if (ImGui::CollapsingHeader("GNSS / HTTP / File System")) {
+        render_quick_grid("QuickGnssHttpFs", atcore::gnss_http_fs_quick_commands(), engine_);
     }
 
     ImGui::EndChild();
@@ -1146,7 +1353,7 @@ void MainApp::render_tab_about() {
 }
 
 bool MainApp::has_console_selection() const {
-    const int n = static_cast<int>(cached_console_lines_.size());
+    const int n = static_cast<int>(filtered_console_indices_.size());
     if (n <= 0) return false;
     if (console_sel_anchor_.line < 0 || console_sel_cursor_.line < 0) return false;
     if (console_sel_anchor_.line >= n || console_sel_cursor_.line >= n) return false;
@@ -1160,6 +1367,47 @@ void MainApp::clear_console_selection() {
     console_sel_cursor_ = {-1, 0};
 }
 
+std::string MainApp::format_visible_line(int visible_idx) const {
+    if (visible_idx < 0 || visible_idx >= static_cast<int>(filtered_console_indices_.size())) {
+        return {};
+    }
+    const int raw_idx = filtered_console_indices_[visible_idx];
+    if (raw_idx < 0 || raw_idx >= static_cast<int>(cached_console_lines_.size())) {
+        return {};
+    }
+    return format_console_line_text(cached_console_lines_[raw_idx], console_timestamps_, console_hex_view_);
+}
+
+void MainApp::rebuild_filtered_console() {
+    filtered_console_indices_.clear();
+    filtered_console_indices_.reserve(cached_console_lines_.size());
+    for (int i = 0; i < static_cast<int>(cached_console_lines_.size()); ++i) {
+        const auto& line = cached_console_lines_[i];
+        bool level_ok = true;
+        switch (line.level) {
+            case atcore::LogLevel::Tx:
+                level_ok = console_show_tx_;
+                break;
+            case atcore::LogLevel::Rx:
+                level_ok = console_show_rx_;
+                break;
+            case atcore::LogLevel::Error:
+                level_ok = console_show_err_;
+                break;
+            case atcore::LogLevel::Info:
+            case atcore::LogLevel::System:
+            case atcore::LogLevel::Highlight:
+                level_ok = console_show_sys_;
+                break;
+        }
+        if (!level_ok) continue;
+        if (!console_filter_.empty() && !contains_icase(line.text, console_filter_)) {
+            continue;
+        }
+        filtered_console_indices_.push_back(i);
+    }
+}
+
 std::string MainApp::get_console_selected_text() const {
     if (!has_console_selection()) return {};
 
@@ -1169,13 +1417,13 @@ std::string MainApp::get_console_selected_text() const {
         std::swap(start, end);
     }
 
-    const int n = static_cast<int>(cached_console_lines_.size());
+    const int n = static_cast<int>(filtered_console_indices_.size());
     start.line = std::clamp(start.line, 0, n - 1);
     end.line = std::clamp(end.line, 0, n - 1);
 
     std::ostringstream oss;
     for (int i = start.line; i <= end.line; ++i) {
-        const std::string line = format_console_line_text(cached_console_lines_[i], console_timestamps_);
+        const std::string line = format_visible_line(i);
         const size_t c_from = (i == start.line) ? std::min(start.col, line.size()) : 0;
         const size_t c_to = (i == end.line) ? std::min(end.col, line.size()) : line.size();
         if (c_to > c_from) {
@@ -1189,12 +1437,13 @@ std::string MainApp::get_console_selected_text() const {
 }
 
 void MainApp::render_console() {
+    // Row 1: Title + Actions
     if (font_tab_bold_) ImGui::PushFont(font_tab_bold_);
     ImGui::AlignTextToFramePadding();
     ImGui::TextUnformatted("Serial Console");
     if (font_tab_bold_) ImGui::PopFont();
 
-    ImGui::SameLine(0.0f, 12.0f);
+    ImGui::SameLine(0.0f, s(10.0f));
     if (ImGui::Button("Clear")) {
         log_sink_.clear();
         clear_console_selection();
@@ -1213,16 +1462,54 @@ void MainApp::render_console() {
         ImGui::SetTooltip("%s", has_sel ? "Copy selected text (Ctrl+C)" : "Drag in console to select text (Ctrl+C)");
     }
     ImGui::SameLine();
+    if (ImGui::Button("Save Log")) {
+        const std::string path = "console_" + build_timestamp_slug() + ".log";
+        if (fs_.write_text(path, log_sink_.copy_all(true))) {
+            log_sink_.log(atcore::LogLevel::System, "Console log saved to " + path + "\n");
+        } else {
+            log_sink_.log(atcore::LogLevel::Error, "Failed to save console log to " + path + "\n");
+        }
+    }
+    ImGui::SameLine();
     ImGui::Checkbox("Auto-scroll", &console_auto_scroll_);
     ImGui::SameLine();
-    if (ImGui::Checkbox("Timestamps", &console_timestamps_)) {
+    if (ImGui::Checkbox("Time", &console_timestamps_)) {
+        clear_console_selection();
+    }
+    ImGui::SameLine();
+    if (ImGui::Checkbox("HEX", &console_hex_view_)) {
         clear_console_selection();
     }
 
-    ImGui::Spacing();
+    // Row 2: Search & Level Filter
+    bool filter_changed = false;
+    const float filter_checks_w = s(226.0f);
+    const float search_w = std::max(s(80.0f), ImGui::GetContentRegionAvail().x - filter_checks_w);
+    ImGui::SetNextItemWidth(search_w);
+    if (ImGui::InputTextWithHint("##console_filter", "Search log...", &console_filter_)) {
+        filter_changed = true;
+    }
+    if (!console_filter_.empty()) {
+        ImGui::SameLine(0.0f, s(2.0f));
+        if (ImGui::SmallButton("X##clr_filter")) {
+            console_filter_.clear();
+            filter_changed = true;
+        }
+    }
+    ImGui::SameLine();
+    if (ImGui::Checkbox("TX", &console_show_tx_)) filter_changed = true;
+    ImGui::SameLine();
+    if (ImGui::Checkbox("RX", &console_show_rx_)) filter_changed = true;
+    ImGui::SameLine();
+    if (ImGui::Checkbox("ERR", &console_show_err_)) filter_changed = true;
+    ImGui::SameLine();
+    if (ImGui::Checkbox("SYS", &console_show_sys_)) filter_changed = true;
+
+    const float quick_send_h = s(32.0f);
+    const float console_h = std::max(s(80.0f), ImGui::GetContentRegionAvail().y - quick_send_h - ImGui::GetStyle().ItemSpacing.y);
 
     ImGui::PushStyleColor(ImGuiCol_ChildBg, kConsoleBg);
-    ImGui::BeginChild("ConsoleScroll", ImVec2(0.0f, 0.0f), ImGuiChildFlags_Borders,
+    ImGui::BeginChild("ConsoleScroll", ImVec2(0.0f, console_h), ImGuiChildFlags_Borders,
                       ImGuiWindowFlags_HorizontalScrollbar);
 
     if (font_mono_) ImGui::PushFont(font_mono_);
@@ -1231,8 +1518,16 @@ void MainApp::render_console() {
     log_sink_.snapshot_if_changed(cached_console_version_, cached_console_trim_offset_, cached_console_lines_);
     const bool has_new_lines = (cached_console_version_ != prev_version);
 
+    if (has_new_lines || filter_changed) {
+        rebuild_filtered_console();
+        if (filter_changed) {
+            clear_console_selection();
+        }
+    }
+
     if (cached_console_trim_offset_ != prev_trim) {
-        if (cached_console_trim_offset_ > prev_trim) {
+        if (cached_console_trim_offset_ > prev_trim && console_filter_.empty() &&
+            console_show_tx_ && console_show_rx_ && console_show_err_ && console_show_sys_) {
             const int dropped = static_cast<int>(cached_console_trim_offset_ - prev_trim);
             if (console_sel_anchor_.line >= 0) console_sel_anchor_.line -= dropped;
             if (console_sel_cursor_.line >= 0) console_sel_cursor_.line -= dropped;
@@ -1244,7 +1539,7 @@ void MainApp::render_console() {
         }
     }
 
-    const int num_lines = static_cast<int>(cached_console_lines_.size());
+    const int num_lines = static_cast<int>(filtered_console_indices_.size());
     const float line_h = ImGui::GetTextLineHeightWithSpacing();
     const float text_h = ImGui::GetTextLineHeight();
     const ImVec2 origin = ImGui::GetCursorScreenPos();
@@ -1260,11 +1555,11 @@ void MainApp::render_console() {
         if (mouse_pos.y < origin.y) return {0, 0};
         int line_idx = static_cast<int>(std::floor((mouse_pos.y - origin.y) / line_h));
         if (line_idx >= num_lines) {
-            const std::string last = format_console_line_text(cached_console_lines_[num_lines - 1], console_timestamps_);
+            const std::string last = format_visible_line(num_lines - 1);
             return {num_lines - 1, last.size()};
         }
         line_idx = std::clamp(line_idx, 0, num_lines - 1);
-        const std::string rendered = format_console_line_text(cached_console_lines_[line_idx], console_timestamps_);
+        const std::string rendered = format_visible_line(line_idx);
         const size_t col = utf8_char_offset_at_x(rendered, mouse_pos.x - origin.x);
         return {line_idx, col};
     };
@@ -1280,12 +1575,12 @@ void MainApp::render_console() {
             ImGui::SetWindowFocus();
             const ConsolePos pos = hit_test_mouse(io.MousePos);
             if (io.MouseClickedCount[0] >= 3 && pos.line >= 0) {
-                const std::string rendered = format_console_line_text(cached_console_lines_[pos.line], console_timestamps_);
+                const std::string rendered = format_visible_line(pos.line);
                 console_sel_anchor_ = {pos.line, 0};
                 console_sel_cursor_ = {pos.line, rendered.size()};
                 console_selecting_ = false;
             } else if (ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left) && pos.line >= 0) {
-                const std::string rendered = format_console_line_text(cached_console_lines_[pos.line], console_timestamps_);
+                const std::string rendered = format_visible_line(pos.line);
                 auto [w_start, w_end] = word_bounds_at(rendered, pos.col);
                 console_sel_anchor_ = {pos.line, w_start};
                 console_sel_cursor_ = {pos.line, w_end};
@@ -1324,7 +1619,7 @@ void MainApp::render_console() {
             }
         }
         if (io.KeyCtrl && ImGui::IsKeyPressed(ImGuiKey_A, false) && num_lines > 0) {
-            const std::string last = format_console_line_text(cached_console_lines_[num_lines - 1], console_timestamps_);
+            const std::string last = format_visible_line(num_lines - 1);
             console_sel_anchor_ = {0, 0};
             console_sel_cursor_ = {num_lines - 1, last.size()};
             console_selecting_ = false;
@@ -1342,12 +1637,12 @@ void MainApp::render_console() {
             }
         }
         if (ImGui::MenuItem("Select All", "Ctrl+A", false, num_lines > 0)) {
-            const std::string last = format_console_line_text(cached_console_lines_[num_lines - 1], console_timestamps_);
+            const std::string last = format_visible_line(num_lines - 1);
             console_sel_anchor_ = {0, 0};
             console_sel_cursor_ = {num_lines - 1, last.size()};
             console_selecting_ = false;
         }
-        if (ImGui::MenuItem("Copy All", nullptr, false, num_lines > 0)) {
+        if (ImGui::MenuItem("Copy All", nullptr, false, !cached_console_lines_.empty())) {
             const std::string text = log_sink_.copy_all(console_timestamps_);
             SDL_SetClipboardText(text.c_str());
         }
@@ -1374,9 +1669,12 @@ void MainApp::render_console() {
     clipper.Begin(num_lines, line_h);
     while (clipper.Step()) {
         for (int idx = clipper.DisplayStart; idx < clipper.DisplayEnd; ++idx) {
-            const auto& line = cached_console_lines_[idx];
+            const auto& line = cached_console_lines_[filtered_console_indices_[idx]];
+            const std::string body = console_hex_view_ ? atcore::format_hex_bytes(line.text) : line.text;
             if (draw_sel && idx >= sel_start.line && idx <= sel_end.line) {
-                const std::string rendered = format_console_line_text(line, console_timestamps_);
+                const std::string rendered = console_timestamps_
+                    ? ("[" + line.timestamp + "] " + body)
+                    : body;
                 const size_t c_from = (idx == sel_start.line) ? std::min(sel_start.col, rendered.size()) : 0;
                 const size_t c_to = (idx == sel_end.line) ? std::min(sel_end.col, rendered.size()) : rendered.size();
                 const float row_y = ImGui::GetCursorScreenPos().y;
@@ -1394,7 +1692,7 @@ void MainApp::render_console() {
                 ImGui::SameLine(0.0f, 0.0f);
             }
             ImGui::PushStyleColor(ImGuiCol_Text, color_for_level(line.level));
-            ImGui::TextUnformatted(line.text.c_str());
+            ImGui::TextUnformatted(body.c_str());
             ImGui::PopStyleColor();
         }
     }
@@ -1407,6 +1705,145 @@ void MainApp::render_console() {
 
     ImGui::EndChild();
     ImGui::PopStyleColor();
+
+    // Quick Send Bar with Command History (Up/Down) & HEX Send
+    auto history_cb = [](ImGuiInputTextCallbackData* data) -> int {
+        auto* self = static_cast<MainApp*>(data->UserData);
+        if (!self || self->console_history_.empty()) return 0;
+        if (data->EventFlag == ImGuiInputTextFlags_CallbackHistory) {
+            const int prev_pos = self->console_history_pos_;
+            if (data->EventKey == ImGuiKey_UpArrow) {
+                if (self->console_history_pos_ == -1) {
+                    self->console_history_draft_.assign(data->Buf, static_cast<size_t>(data->BufTextLen));
+                    self->console_history_pos_ = static_cast<int>(self->console_history_.size()) - 1;
+                } else if (self->console_history_pos_ > 0) {
+                    --self->console_history_pos_;
+                }
+            } else if (data->EventKey == ImGuiKey_DownArrow) {
+                if (self->console_history_pos_ != -1) {
+                    ++self->console_history_pos_;
+                    if (self->console_history_pos_ >= static_cast<int>(self->console_history_.size())) {
+                        self->console_history_pos_ = -1;
+                    }
+                }
+            }
+            if (prev_pos != self->console_history_pos_) {
+                const std::string& replacement = (self->console_history_pos_ >= 0)
+                    ? self->console_history_[self->console_history_pos_]
+                    : self->console_history_draft_;
+                data->DeleteChars(0, data->BufTextLen);
+                data->InsertChars(0, replacement.c_str());
+            }
+        }
+        return 0;
+    };
+
+    const float send_controls_w = s(194.0f);
+    const float input_w = std::max(s(80.0f), ImGui::GetContentRegionAvail().x - send_controls_w);
+    if (font_mono_) ImGui::PushFont(font_mono_);
+    ImGui::SetNextItemWidth(input_w);
+    const char* hint = console_send_hex_
+        ? "HEX bytes (e.g. 41 54 0D 0A or 1A)"
+        : "Send AT command (Enter, Up/Down history)...";
+    const bool enter_pressed = ImGui::InputTextWithHint(
+        "##console_quick_send",
+        hint,
+        &console_input_,
+        ImGuiInputTextFlags_EnterReturnsTrue | ImGuiInputTextFlags_CallbackHistory,
+        history_cb,
+        this);
+    if (font_mono_) ImGui::PopFont();
+
+    ImGui::SameLine();
+    ImGui::BeginDisabled(console_send_hex_);
+    ImGui::SetNextItemWidth(s(64.0f));
+    ImGui::Combo("##line_end", &console_line_ending_idx_, kLineEndingLabels.data(),
+                 static_cast<int>(kLineEndingLabels.size()));
+    ImGui::EndDisabled();
+
+    ImGui::SameLine();
+    ImGui::Checkbox("HEX##send", &console_send_hex_);
+    if (ImGui::IsItemHovered(ImGuiHoveredFlags_DelayShort)) {
+        ImGui::SetTooltip("Send raw HEX bytes (e.g. 1A for Ctrl+Z)");
+    }
+
+    ImGui::SameLine();
+    const bool send_clicked = styled_button("Send##console", kAccentBlue, kAccentBlueHover, kAccentBlueAct,
+                                            ImVec2(s(58.0f), 0.0f));
+    if (enter_pressed || send_clicked) {
+        send_console_input();
+        if (enter_pressed) {
+            ImGui::SetKeyboardFocusHere(-4);
+        }
+    }
+}
+
+void MainApp::render_telemetry_bar() {
+    const auto& info = engine_.device_info();
+
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(s(10.0f), s(5.0f)));
+    ImGui::BeginChild("TelemetryBar", ImVec2(0.0f, s(32.0f)), ImGuiChildFlags_Borders,
+                      ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse);
+
+    // Mini 4-bar visual signal meter
+    const int bars = !info.csq_valid ? 0
+                   : (info.csq >= 20 ? 4 : (info.csq >= 14 ? 3 : (info.csq >= 8 ? 2 : (info.csq > 0 ? 1 : 0))));
+    const ImVec2 bar_origin = ImGui::GetCursorScreenPos();
+    const float bar_w = s(4.0f);
+    const float bar_gap = s(2.0f);
+    const float max_h = s(14.0f);
+    ImDrawList* dl = ImGui::GetWindowDrawList();
+    const ImU32 active_col = (bars >= 3) ? IM_COL32(5, 150, 105, 255)
+                           : (bars == 2 ? IM_COL32(180, 83, 9, 255) : IM_COL32(220, 38, 38, 255));
+    const ImU32 inactive_col = IM_COL32(203, 213, 225, 255);
+    for (int b = 0; b < 4; ++b) {
+        const float h = max_h * (0.35f + 0.216f * static_cast<float>(b));
+        const float x0 = bar_origin.x + static_cast<float>(b) * (bar_w + bar_gap);
+        const float y1 = bar_origin.y + max_h + s(2.0f);
+        dl->AddRectFilled(ImVec2(x0, y1 - h), ImVec2(x0 + bar_w, y1),
+                          (b < bars) ? active_col : inactive_col, 1.0f);
+    }
+    ImGui::Dummy(ImVec2(4.0f * (bar_w + bar_gap) + s(4.0f), max_h + s(2.0f)));
+    ImGui::SameLine(0.0f, s(4.0f));
+
+    if (info.csq_valid) {
+        const int dbm = -113 + info.csq * 2;
+        ImGui::TextColored(bars >= 2 ? kEmerald : kDangerRed, "CSQ %d (%d dBm)", info.csq, dbm);
+    } else {
+        ImGui::TextDisabled("CSQ --");
+    }
+
+    ImGui::SameLine(0.0f, s(12.0f));
+    ImGui::TextDisabled("|");
+    ImGui::SameLine(0.0f, s(12.0f));
+    const bool sim_ready = (info.sim_status == "READY");
+    ImGui::TextColored(sim_ready ? kEmerald : kTextMuted, "SIM: %s",
+                       info.sim_status.empty() ? "-" : info.sim_status.c_str());
+
+    ImGui::SameLine(0.0f, s(12.0f));
+    ImGui::TextDisabled("|");
+    ImGui::SameLine(0.0f, s(12.0f));
+    if (!info.operator_name.empty() || !info.rat.empty()) {
+        ImGui::Text("Net: %s%s%s",
+                    info.operator_name.empty() ? "-" : info.operator_name.c_str(),
+                    info.rat.empty() ? "" : " (",
+                    info.rat.empty() ? "" : (info.rat + ")").c_str());
+    } else {
+        ImGui::TextDisabled("Net: -");
+    }
+
+    ImGui::SameLine(0.0f, s(12.0f));
+    ImGui::TextDisabled("|");
+    ImGui::SameLine(0.0f, s(12.0f));
+    ImGui::TextDisabled("IMEI: %s", info.module_imei.empty() ? "-" : info.module_imei.c_str());
+
+    ImGui::SameLine(0.0f, s(12.0f));
+    ImGui::TextDisabled("|");
+    ImGui::SameLine(0.0f, s(12.0f));
+    ImGui::TextDisabled("IP: %s", info.ip_address.empty() ? "-" : info.ip_address.c_str());
+
+    ImGui::EndChild();
+    ImGui::PopStyleVar();
 }
 
 void MainApp::render_status_bar() {

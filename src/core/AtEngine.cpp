@@ -1,4 +1,5 @@
 #include "atcore/AtEngine.hpp"
+#include "atcore/Parsers.hpp"
 
 #include <boost/sml.hpp>
 
@@ -400,8 +401,12 @@ void AtEngine::tick() {
 
         auto events = framer_.feed(local_rx.data(), local_rx.size());
         for (const auto& ev : events) {
-            if (status() != EngineStatus::Running) break;
-            fsm_->post(ev_rx{ev});
+            if (ev.kind == RxEvent::Kind::Line && !ev.text.empty()) {
+                update_device_info_from_line(ev.text, ctx_.device);
+            }
+            if (status() == EngineStatus::Running) {
+                fsm_->post(ev_rx{ev});
+            }
         }
     }
 

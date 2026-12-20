@@ -2,6 +2,7 @@
 set -euo pipefail
 
 VERSION="${VERSION:-2.0.0}"
+BUILD_TYPE="${BUILD_TYPE:-Release}"
 SKIP_TESTS="${SKIP_TESTS:-0}"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 SRC_DIR="${SRC_DIR:-$(cd "${SCRIPT_DIR}/.." && pwd)}"
@@ -28,7 +29,7 @@ echo "    BUILD_DIR = ${BUILD_DIR}"
 echo "    OUT_DIR   = ${OUT_DIR}"
 
 cmake -S "${SRC_DIR}" -B "${BUILD_DIR}" -G Ninja \
-    -DCMAKE_BUILD_TYPE=Release \
+    -DCMAKE_BUILD_TYPE="${BUILD_TYPE}" \
     -DAT_BUILD_GUI=ON \
     -DAT_BUILD_TESTS=ON
 
@@ -45,8 +46,10 @@ rm -rf "${STAGE_DIR}"
 mkdir -p "${STAGE_DIR}/scripts" "${STAGE_DIR}/assets"
 
 cp "${BUILD_DIR}/AT_Command_Test" "${STAGE_DIR}/AT_Command_Test"
-if command -v strip >/dev/null 2>&1; then
-    strip --strip-unneeded "${STAGE_DIR}/AT_Command_Test" || true
+if [[ "${BUILD_TYPE}" == "Release" || "${BUILD_TYPE}" == "MinSizeRel" ]]; then
+    if command -v strip >/dev/null 2>&1; then
+        strip --strip-all "${STAGE_DIR}/AT_Command_Test" || true
+    fi
 fi
 chmod +x "${STAGE_DIR}/AT_Command_Test"
 

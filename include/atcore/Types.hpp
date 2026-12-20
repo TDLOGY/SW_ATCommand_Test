@@ -61,7 +61,12 @@ struct DeviceInfo {
     std::string module_imei;
     std::string sim_imsi;
     std::string sim_iccid;
+    std::string sim_status;
+    std::string operator_name;
+    std::string rat;
+    std::string ip_address;
     int csq = 0;
+    bool csq_valid = false;
     std::string cpsi;
 };
 

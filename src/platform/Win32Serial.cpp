@@ -175,6 +175,16 @@ public:
         }
     }
 
+    bool set_dtr(bool enable) override {
+        if (!is_open()) return false;
+        return EscapeCommFunction(handle_, enable ? SETDTR : CLRDTR) != 0;
+    }
+
+    bool set_rts(bool enable) override {
+        if (!is_open()) return false;
+        return EscapeCommFunction(handle_, enable ? SETRTS : CLRRTS) != 0;
+    }
+
 private:
     void rx_loop() {
         uint8_t buf[512];

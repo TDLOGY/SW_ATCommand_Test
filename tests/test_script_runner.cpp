@@ -75,15 +75,18 @@ TEST(ScriptRunnerParseTest, AllBundledModuleScriptsParseCleanly) {
         oss << ifs.rdbuf();
         auto res = parse_test_script(oss.str(), dir.string());
         EXPECT_TRUE(res.ok) << entry.path().filename() << " line " << res.error_line << ": " << res.error;
-        if (entry.path().filename() == "01_UNIVERSAL_3GPP_INFO.yaml") {
+        const std::string fname = entry.path().filename().string();
+        if (fname == "01_UNIVERSAL_3GPP_INFO.yaml") {
             EXPECT_GE(res.script.steps.size(), 20u);
+        } else if (fname.rfind("06_", 0) == 0 || fname.rfind("07_", 0) == 0) {
+            EXPECT_GE(res.script.steps.size(), 6u) << fname;
         } else {
             // Vendor scripts inherit 01_UNIVERSAL_3GPP_INFO.yaml via include:
-            EXPECT_GT(res.script.steps.size(), 23u) << entry.path().filename();
+            EXPECT_GT(res.script.steps.size(), 23u) << fname;
         }
         ++count;
     }
-    EXPECT_EQ(count, 5);
+    EXPECT_EQ(count, 7);
 }
 #endif
 

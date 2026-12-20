@@ -1,0 +1,45 @@
+name: Network / HTTP / File System Check
+defaults:
+  timeout: 3000
+  on_fail: continue
+  expect_ok: true
+
+steps:
+  - name: AT Alive
+    send: AT
+    retry: 2
+    retry_delay: 500
+    on_fail: stop
+
+  - name: SIM Ready
+    send: AT+CPIN?
+    expect: "+CPIN: READY"
+    fail: [ERROR, "+CME ERROR:"]
+    print: "$LAST"
+
+  - name: Signal Quality
+    send: AT+CSQ
+    regex: '\+CSQ:\s*(\d+),(\d+)'
+    print: "RSSI=$1 BER=$2"
+
+  - name: PS Attach Status
+    send: AT+CGATT?
+    print: "$LAST"
+
+  - name: PDP Contexts
+    send: AT+CGDCONT?
+    print: "$LAST"
+
+  - name: PDP IP Address
+    send: AT+CGPADDR
+    print: "IP: $LAST"
+
+  - name: SIMCOM File System List
+    send: AT+FSLS
+    fail: [ERROR, "+CME ERROR:"]
+    print: "FS: $LAST"
+
+  - name: Quectel File System Space
+    send: AT+QFLDS="UFS"
+    fail: [ERROR, "+CME ERROR:"]
+    print: "UFS: $LAST"

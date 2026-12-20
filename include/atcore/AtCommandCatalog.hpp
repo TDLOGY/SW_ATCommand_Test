@@ -21,5 +21,6 @@ const std::vector<QuickCommandButton>& common_quick_commands();
 const std::vector<QuickCommandButton>& simcom_quick_commands();
 const std::vector<QuickCommandButton>& quectel_quick_commands();
 const std::vector<QuickCommandButton>& lynq_quick_commands();
+const std::vector<QuickCommandButton>& gnss_http_fs_quick_commands();
 
 }  // namespace atcore

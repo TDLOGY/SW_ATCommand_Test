@@ -14,7 +14,7 @@
     },
     {
       "name": "windows-mingw",
-      "displayName": "Windows MinGW64 (GUI + Tests)",
+      "displayName": "Windows MinGW64 Release (GUI + Tests)",
       "generator": "Ninja",
       "binaryDir": "${sourceDir}/build/windows-mingw",
       "cacheVariables": {
@@ -30,8 +30,17 @@
       }
     },
     {
+      "name": "windows-mingw-debug",
+      "displayName": "Windows MinGW64 Debug (GUI + Tests)",
+      "inherits": "windows-mingw",
+      "binaryDir": "${sourceDir}/build/windows-mingw-debug",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Debug"
+      }
+    },
+    {
       "name": "linux-gcc",
-      "displayName": "Linux GCC (GUI + Tests)",
+      "displayName": "Linux GCC Release (GUI + Tests)",
       "generator": "Ninja",
       "binaryDir": "${sourceDir}/build/linux-gcc",
       "cacheVariables": {
@@ -39,12 +48,23 @@
         "AT_BUILD_GUI": "ON",
         "AT_BUILD_TESTS": "ON"
       }
+    },
+    {
+      "name": "linux-gcc-debug",
+      "displayName": "Linux GCC Debug (GUI + Tests)",
+      "inherits": "linux-gcc",
+      "binaryDir": "${sourceDir}/build/linux-gcc-debug",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Debug"
+      }
     }
   ],
   "buildPresets": [
     { "name": "tests-only", "configurePreset": "tests-only" },
     { "name": "windows-mingw", "configurePreset": "windows-mingw" },
-    { "name": "linux-gcc", "configurePreset": "linux-gcc" }
+    { "name": "windows-mingw-debug", "configurePreset": "windows-mingw-debug" },
+    { "name": "linux-gcc", "configurePreset": "linux-gcc" },
+    { "name": "linux-gcc-debug", "configurePreset": "linux-gcc-debug" }
   ],
   "testPresets": [
     {
@@ -58,8 +78,18 @@
       "output": { "outputOnFailure": true }
     },
     {
+      "name": "windows-mingw-debug",
+      "configurePreset": "windows-mingw-debug",
+      "output": { "outputOnFailure": true }
+    },
+    {
       "name": "linux-gcc",
       "configurePreset": "linux-gcc",
+      "output": { "outputOnFailure": true }
+    },
+    {
+      "name": "linux-gcc-debug",
+      "configurePreset": "linux-gcc-debug",
       "output": { "outputOnFailure": true }
     }
   ]

@@ -92,3 +92,37 @@ TEST(ParsersTest, PreservesOkInsideWordsAndRejectsFalseIccidAndInvalidCsq) {
     EXPECT_EQ(parse_csq("+CSQ: 31,0"), 31);
     EXPECT_EQ(parse_csq("+CSQ: 50,0"), std::nullopt);
 }
+
+TEST(ParsersTest, ParsesAndFormatsHexBytes) {
+    auto bytes = parse_hex_bytes("41 54 0d 0a");
+    ASSERT_TRUE(bytes.has_value());
+    EXPECT_EQ(*bytes, (std::vector<uint8_t>{0x41, 0x54, 0x0D, 0x0A}));
+
+    auto prefixed = parse_hex_bytes("0x1A, 0xFF");
+    ASSERT_TRUE(prefixed.has_value());
+    EXPECT_EQ(*prefixed, (std::vector<uint8_t>{0x1A, 0xFF}));
+
+    EXPECT_FALSE(parse_hex_bytes("").has_value());
+    EXPECT_FALSE(parse_hex_bytes("41 5").has_value());
+    EXPECT_FALSE(parse_hex_bytes("ZZ").has_value());
+
+    EXPECT_EQ(format_hex_bytes("AT\r\n"), "41 54 0D 0A");
+}
+
+TEST(ParsersTest, UpdatesLiveTelemetryFromModemLines) {
+    DeviceInfo info;
+    update_device_info_from_line("+CPIN: READY", info);
+    update_device_info_from_line("+CSQ: 24,0", info);
+    update_device_info_from_line("+COPS: 0,0,\"Viettel\",7", info);
+    update_device_info_from_line("+CPSI: LTE,Online,452-04,0x1234", info);
+    update_device_info_from_line("+CGPADDR: 1,10.24.5.12", info);
+    update_device_info_from_line("861779065998608", info);
+
+    EXPECT_EQ(info.sim_status, "READY");
+    EXPECT_TRUE(info.csq_valid);
+    EXPECT_EQ(info.csq, 24);
+    EXPECT_EQ(info.operator_name, "Viettel");
+    EXPECT_EQ(info.rat, "LTE");
+    EXPECT_EQ(info.ip_address, "10.24.5.12");
+    EXPECT_EQ(info.module_imei, "861779065998608");
+}

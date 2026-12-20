@@ -1,6 +1,8 @@
 param(
     [ValidateSet("All", "Windows", "Linux")]
     [string]$Target = "All",
+    [ValidateSet("Release", "Debug")]
+    [string]$Config = "Release",
     [string]$Version = "2.0.0",
     [switch]$SkipTests
 )
@@ -12,7 +14,8 @@ $DistDir = Join-Path $RepoRoot "dist"
 New-Item -ItemType Directory -Force -Path $DistDir | Out-Null
 
 function Build-WindowsRelease {
-    Write-Host "==> Building AT Command Test v$Version for Windows x64" -ForegroundColor Cyan
+    $Preset = if ($Config -eq "Debug") { "windows-mingw-debug" } else { "windows-mingw" }
+    Write-Host "==> Building AT Command Test v$Version ($Config) for Windows x64" -ForegroundColor Cyan
 
     foreach ($proc in @("AT_Command_Test", "at_command_test")) {
         $running = Get-Process -Name $proc -ErrorAction SilentlyContinue
@@ -24,22 +27,23 @@ function Build-WindowsRelease {
 
     Push-Location $RepoRoot
     try {
-        cmake --preset windows-mingw
-        if ($LASTEXITCODE -ne 0) { throw "CMake configure failed for windows-mingw" }
+        cmake --preset $Preset
+        if ($LASTEXITCODE -ne 0) { throw "CMake configure failed for $Preset" }
 
-        cmake --build --preset windows-mingw
-        if ($LASTEXITCODE -ne 0) { throw "CMake build failed for windows-mingw" }
+        cmake --build --preset $Preset
+        if ($LASTEXITCODE -ne 0) { throw "CMake build failed for $Preset" }
 
         if (-not $SkipTests) {
-            ctest --preset windows-mingw --output-on-failure
-            if ($LASTEXITCODE -ne 0) { throw "Unit tests failed for windows-mingw" }
+            ctest --preset $Preset --output-on-failure
+            if ($LASTEXITCODE -ne 0) { throw "Unit tests failed for $Preset" }
         }
     } finally {
         Pop-Location
     }
 
-    $BuildDir = Join-Path $RepoRoot "build\windows-mingw"
-    $StageName = "ATCommandTest-v$Version-windows-x64"
+    $BuildDir = Join-Path $RepoRoot "build\$Preset"
+    $Suffix = if ($Config -eq "Debug") { "-debug" } else { "" }
+    $StageName = "ATCommandTest-v$Version-windows-x64$Suffix"
     $StageDir = Join-Path $DistDir $StageName
     if (Test-Path $StageDir) { Remove-Item -Recurse -Force $StageDir }
     New-Item -ItemType Directory -Force -Path $StageDir, (Join-Path $StageDir "scripts") | Out-Null
@@ -57,6 +61,19 @@ function Build-WindowsRelease {
         Copy-Item $src (Join-Path $StageDir $f) -Force
     }
 
+    if ($Config -eq "Release") {
+        $StripExe = "C:\Program Files\GNU Octave\Octave-11.3.0\mingw64\bin\strip.exe"
+        if (-not (Test-Path $StripExe)) {
+            $stripCmd = Get-Command strip -ErrorAction SilentlyContinue
+            if ($stripCmd) { $StripExe = $stripCmd.Source }
+        }
+        if ($StripExe -and (Test-Path $StripExe)) {
+            & $StripExe --strip-all (Join-Path $StageDir "AT_Command_Test.exe")
+        }
+    }
+
+    $ExeSizeKB = [math]::Round((Get-Item (Join-Path $StageDir "AT_Command_Test.exe")).Length / 1KB, 1)
+
     Copy-Item (Join-Path $RepoRoot "scripts\*.yaml") (Join-Path $StageDir "scripts") -Force
     Copy-Item (Join-Path $RepoRoot "README.md") (Join-Path $StageDir "README.md") -Force
     Copy-Item (Join-Path $RepoRoot "GUIDELINE.md") (Join-Path $StageDir "GUIDELINE.md") -Force
@@ -66,7 +83,8 @@ function Build-WindowsRelease {
     Compress-Archive -Path $StageDir -DestinationPath $ZipPath -Force
     Remove-Item -Recurse -Force $StageDir
 
-    Write-Host "==> Packaged Windows release: $ZipPath" -ForegroundColor Green
+    $ZipSizeKB = [math]::Round((Get-Item $ZipPath).Length / 1KB, 1)
+    Write-Host "==> Packaged Windows $Config`: $ZipPath (exe: $ExeSizeKB KB, zip: $ZipSizeKB KB)" -ForegroundColor Green
 }
 
 function Build-LinuxDockerRelease {

@@ -10,6 +10,7 @@
 #include <fstream>
 #include <mutex>
 #include <poll.h>
+#include <sys/ioctl.h>
 #include <termios.h>
 #include <thread>
 #include <unistd.h>
@@ -128,6 +129,26 @@ public:
     void flush_rx() override {
         std::lock_guard<std::mutex> lock(write_mutex_);
         if (fd_ >= 0) tcflush(fd_, TCIFLUSH);
+    }
+
+    bool set_dtr(bool enable) override {
+        std::lock_guard<std::mutex> lock(write_mutex_);
+        if (fd_ < 0) return false;
+        int status = 0;
+        if (::ioctl(fd_, TIOCMGET, &status) != 0) return false;
+        if (enable) status |= TIOCM_DTR;
+        else status &= ~TIOCM_DTR;
+        return ::ioctl(fd_, TIOCMSET, &status) == 0;
+    }
+
+    bool set_rts(bool enable) override {
+        std::lock_guard<std::mutex> lock(write_mutex_);
+        if (fd_ < 0) return false;
+        int status = 0;
+        if (::ioctl(fd_, TIOCMGET, &status) != 0) return false;
+        if (enable) status |= TIOCM_RTS;
+        else status &= ~TIOCM_RTS;
+        return ::ioctl(fd_, TIOCMSET, &status) == 0;
     }
 
 private:

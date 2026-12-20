@@ -22,6 +22,8 @@ public:
     virtual bool write(const uint8_t* data, size_t len) = 0;
     virtual void set_rx_callback(RxCallback cb) = 0;
     virtual void flush_rx() = 0;
+    virtual bool set_dtr(bool /*enable*/) { return false; }
+    virtual bool set_rts(bool /*enable*/) { return false; }
 };
 
 class IClock {

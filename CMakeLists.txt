@@ -23,6 +23,30 @@ function(at_enable_warnings target)
     endif()
 endfunction()
 
+function(at_configure_release_size target)
+    if(MSVC)
+        target_compile_options(${target} PRIVATE
+            $<$<OR:$<CONFIG:Release>,$<CONFIG:MinSizeRel>>:/O1 /Gy /Gw>
+        )
+    else()
+        target_compile_options(${target} PRIVATE
+            $<$<OR:$<CONFIG:Release>,$<CONFIG:MinSizeRel>>:-Os -ffunction-sections -fdata-sections>
+        )
+    endif()
+endfunction()
+
+function(at_configure_release_link target)
+    if(MSVC)
+        target_link_options(${target} PRIVATE
+            $<$<OR:$<CONFIG:Release>,$<CONFIG:MinSizeRel>>:/OPT:REF /OPT:ICF /DEBUG:NONE>
+        )
+    else()
+        target_link_options(${target} PRIVATE
+            $<$<OR:$<CONFIG:Release>,$<CONFIG:MinSizeRel>>:-Wl,--gc-sections -Wl,-s>
+        )
+    endif()
+endfunction()
+
 # ---------------------------------------------------------------------------
 # Fetch boost-ext/sml (single-header C++ FSM, zero Boost dependencies)
 # ---------------------------------------------------------------------------
@@ -55,6 +79,7 @@ target_include_directories(atcore
     SYSTEM PRIVATE ${boost_sml_SOURCE_DIR}/include
 )
 at_enable_warnings(atcore)
+at_configure_release_size(atcore)
 
 # ---------------------------------------------------------------------------
 # atplatform: Windows & Linux OS HAL
@@ -77,6 +102,7 @@ if(WIN32)
     target_link_libraries(atplatform PRIVATE setupapi)
 endif()
 at_enable_warnings(atplatform)
+at_configure_release_size(atplatform)
 
 # ---------------------------------------------------------------------------
 # Unit tests (GoogleTest)
@@ -163,6 +189,7 @@ if(AT_BUILD_GUI)
         target_include_directories(imgui_sdl2_gl3 PUBLIC ${SDL2_INCLUDE_DIRS})
         target_link_libraries(imgui_sdl2_gl3 PUBLIC ${SDL2_LIBRARIES} OpenGL::GL)
     endif()
+    at_configure_release_size(imgui_sdl2_gl3)
 
     set(APP_ICON_OBJ "")
     if(WIN32)
@@ -204,6 +231,8 @@ if(AT_BUILD_GUI)
         imgui_sdl2_gl3
     )
     at_enable_warnings(at_command_test)
+    at_configure_release_size(at_command_test)
+    at_configure_release_link(at_command_test)
 
     add_custom_command(TARGET at_command_test POST_BUILD
         COMMAND ${CMAKE_COMMAND} -E copy_directory
