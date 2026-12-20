@@ -28,7 +28,7 @@ function(at_configure_release_size target)
         target_compile_options(${target} PRIVATE
             $<$<OR:$<CONFIG:Release>,$<CONFIG:MinSizeRel>>:/O1 /Gy /Gw>
         )
-    else()
+    elseif(NOT MINGW)
         target_compile_options(${target} PRIVATE
             $<$<OR:$<CONFIG:Release>,$<CONFIG:MinSizeRel>>:-Os -ffunction-sections -fdata-sections>
         )
@@ -39,6 +39,10 @@ function(at_configure_release_link target)
     if(MSVC)
         target_link_options(${target} PRIVATE
             $<$<OR:$<CONFIG:Release>,$<CONFIG:MinSizeRel>>:/OPT:REF /OPT:ICF /DEBUG:NONE>
+        )
+    elseif(MINGW)
+        target_link_options(${target} PRIVATE
+            $<$<OR:$<CONFIG:Release>,$<CONFIG:MinSizeRel>>:-Wl,-s>
         )
     else()
         target_link_options(${target} PRIVATE
