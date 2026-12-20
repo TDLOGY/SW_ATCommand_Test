@@ -242,6 +242,7 @@ MainApp::MainApp()
 MainApp::~MainApp() {
     engine_.stop();
     if (serial_) serial_->close();
+    engine_.reset(true);
     save_config();
 }
 
@@ -452,11 +453,16 @@ void MainApp::refresh_scripts() {
 }
 
 void MainApp::load_script_from_path(const std::string& path) {
+    if (engine_.status() == atcore::EngineStatus::Running ||
+        engine_.status() == atcore::EngineStatus::WaitingInteractive) {
+        engine_.stop();
+    }
     auto data = fs_.read_text(path);
     if (data.has_value()) {
         script_path_ = path;
         script_text_ = std::move(*data);
         script_parse_error_.clear();
+        script_report_ = std::make_shared<atcore::ScriptReport>();
     } else {
         script_parse_error_ = "Failed to open file: " + path;
     }
@@ -473,7 +479,12 @@ void MainApp::connect_selected() {
     config_.baudrate = baud;
     save_config();
 
+    engine_.stop();
+    engine_.reset(true);
+    mqtt_handle_->clear();
+
     if (serial_->open(port, baud)) {
+        serial_->flush_rx();
         log_sink_.log(atcore::LogLevel::Rx, "Connected to " + port + " @ " + std::to_string(baud) + "\n");
     } else {
         log_sink_.log(atcore::LogLevel::Error, "Connect Failed, please check serial port: " + port + "\n");
@@ -483,6 +494,8 @@ void MainApp::connect_selected() {
 void MainApp::disconnect() {
     engine_.stop();
     serial_->close();
+    engine_.reset(true);
+    mqtt_handle_->clear();
     log_sink_.log(atcore::LogLevel::System, "Disconnected.\n");
 }
 
@@ -685,6 +698,7 @@ void MainApp::render_tab_scripts_info() {
 
     // Action row
     if (styled_button("Run Script", kAccentBlue, kAccentBlueHover, kAccentBlueAct, ImVec2(s(110.0f), 0.0f))) {
+        engine_.stop();
         const std::string base_dir = std::filesystem::path(script_path_).parent_path().string();
         auto parsed = atcore::parse_test_script(script_text_, base_dir);
         if (!parsed.ok) {
@@ -693,6 +707,9 @@ void MainApp::render_tab_scripts_info() {
         } else {
             script_parse_error_.clear();
             script_report_ = std::make_shared<atcore::ScriptReport>();
+            if (serial_->is_open()) {
+                serial_->flush_rx();
+            }
             engine_.start(atcore::make_test_script_workflow(std::move(parsed.script), script_report_));
         }
     }
@@ -945,6 +962,8 @@ void MainApp::render_tab_mqtt() {
     ImGui::Spacing();
     if (styled_button("Connect##mqtt", kAccentBlue, kAccentBlueHover, kAccentBlueAct, ImVec2(120.0f, 0.0f))) {
         if (mqtt_client_id_.empty()) mqtt_client_id_ = generate_random_id();
+        mqtt_port_ = std::clamp(mqtt_port_, 1, 65535);
+        mqtt_keep_alive_ = std::clamp(mqtt_keep_alive_, 5, 65535);
         atcore::MqttConfig cfg;
         cfg.broker = mqtt_broker_;
         cfg.port = static_cast<uint16_t>(mqtt_port_);

@@ -3,7 +3,9 @@
 #include <boost/sml.hpp>
 
 #include <algorithm>
+#include <deque>
 #include <utility>
+#include <variant>
 
 namespace atcore {
 
@@ -27,10 +29,22 @@ struct ev_enter_interactive {};
 struct ev_complete {};
 struct ev_fail {};
 struct ev_cancel {};
+struct ev_reset {};
 struct ev_rx {
-    const RxEvent* event = nullptr;
+    RxEvent event;
 };
 struct ev_tick {};
+
+using FsmEvent = std::variant<
+    ev_begin_step,
+    ev_begin_delay,
+    ev_enter_interactive,
+    ev_complete,
+    ev_fail,
+    ev_cancel,
+    ev_reset,
+    ev_rx,
+    ev_tick>;
 
 struct EngineCallbacks {
     std::function<void(const RxEvent&)> on_rx;
@@ -44,7 +58,7 @@ struct AtEngineFsmTable {
         using namespace sml;
 
         auto dispatch_rx = [](const ev_rx& e, EngineCallbacks& cb) {
-            if (e.event && cb.on_rx) cb.on_rx(*e.event);
+            if (cb.on_rx) cb.on_rx(e.event);
         };
         auto tick_waiting = [](EngineCallbacks& cb) {
             if (cb.on_waiting_tick) cb.on_waiting_tick();
@@ -57,26 +71,30 @@ struct AtEngineFsmTable {
         };
 
         return make_transition_table(
-            // Start / Restart transitions
+            // Start / Restart / Reset transitions
             *state<st_idle>        + event<ev_begin_step>        = state<st_waiting_rx>,
             state<st_idle>         + event<ev_begin_delay>       = state<st_delaying>,
             state<st_idle>         + event<ev_fail>              = state<st_failed>,
             state<st_idle>         + event<ev_complete>          = state<st_completed>,
+            state<st_idle>         + event<ev_reset>             = state<st_idle>,
 
             state<st_completed>    + event<ev_begin_step>        = state<st_waiting_rx>,
             state<st_completed>    + event<ev_begin_delay>       = state<st_delaying>,
             state<st_completed>    + event<ev_fail>              = state<st_failed>,
             state<st_completed>    + event<ev_complete>          = state<st_completed>,
+            state<st_completed>    + event<ev_reset>             = state<st_idle>,
 
             state<st_failed>       + event<ev_begin_step>        = state<st_waiting_rx>,
             state<st_failed>       + event<ev_begin_delay>       = state<st_delaying>,
             state<st_failed>       + event<ev_fail>              = state<st_failed>,
             state<st_failed>       + event<ev_complete>          = state<st_completed>,
+            state<st_failed>       + event<ev_reset>             = state<st_idle>,
 
             state<st_cancelled>    + event<ev_begin_step>        = state<st_waiting_rx>,
             state<st_cancelled>    + event<ev_begin_delay>       = state<st_delaying>,
             state<st_cancelled>    + event<ev_fail>              = state<st_failed>,
             state<st_cancelled>    + event<ev_complete>          = state<st_completed>,
+            state<st_cancelled>    + event<ev_reset>             = state<st_idle>,
 
             // Waiting for AT response / prompt / binary block
             state<st_waiting_rx>   + event<ev_rx>                / dispatch_rx,
@@ -87,6 +105,7 @@ struct AtEngineFsmTable {
             state<st_waiting_rx>   + event<ev_complete>          = state<st_completed>,
             state<st_waiting_rx>   + event<ev_fail>              = state<st_failed>,
             state<st_waiting_rx>   + event<ev_cancel>            = state<st_cancelled>,
+            state<st_waiting_rx>   + event<ev_reset>             = state<st_idle>,
 
             // Non-blocking retry / script DELAY state
             state<st_delaying>     + event<ev_tick>              / tick_delay,
@@ -95,6 +114,7 @@ struct AtEngineFsmTable {
             state<st_delaying>     + event<ev_complete>          = state<st_completed>,
             state<st_delaying>     + event<ev_fail>              = state<st_failed>,
             state<st_delaying>     + event<ev_cancel>            = state<st_cancelled>,
+            state<st_delaying>     + event<ev_reset>             = state<st_idle>,
 
             // Interactive loop (e.g., MQTT connected awaiting PUB/SUB/PING/poll)
             state<st_interactive>  + event<ev_tick>              / tick_interactive,
@@ -102,7 +122,8 @@ struct AtEngineFsmTable {
             state<st_interactive>  + event<ev_begin_delay>       = state<st_delaying>,
             state<st_interactive>  + event<ev_complete>          = state<st_completed>,
             state<st_interactive>  + event<ev_fail>              = state<st_failed>,
-            state<st_interactive>  + event<ev_cancel>            = state<st_cancelled>
+            state<st_interactive>  + event<ev_cancel>            = state<st_cancelled>,
+            state<st_interactive>  + event<ev_reset>             = state<st_idle>
         );
     }
 };
@@ -121,9 +142,27 @@ std::string strip_cr(std::string_view sv) {
 struct AtEngine::FsmImpl {
     EngineCallbacks callbacks;
     sml::sm<AtEngineFsmTable> sm;
+    std::deque<FsmEvent> queue;
+    bool dispatching = false;
 
     explicit FsmImpl(EngineCallbacks cb)
         : callbacks(std::move(cb)), sm(callbacks) {}
+
+    void post(FsmEvent ev) {
+        queue.push_back(std::move(ev));
+        if (dispatching) return;
+        dispatching = true;
+        while (!queue.empty()) {
+            FsmEvent next = std::move(queue.front());
+            queue.pop_front();
+            std::visit([this](const auto& e) { sm.process_event(e); }, next);
+        }
+        dispatching = false;
+    }
+
+    void clear_pending() {
+        queue.clear();
+    }
 };
 
 StepListWorkflow::StepListWorkflow(std::string workflow_name, std::vector<AtStep> steps)
@@ -200,6 +239,10 @@ bool AtEngine::start(std::unique_ptr<IWorkflow> workflow) {
         stop();
     }
 
+    if (serial_.is_open()) {
+        serial_.flush_rx();
+    }
+
     {
         std::lock_guard<std::mutex> lock(rx_mutex_);
         rx_queue_.clear();
@@ -210,8 +253,14 @@ bool AtEngine::start(std::unique_ptr<IWorkflow> workflow) {
     last_error_.clear();
     current_step_id_.clear();
     delay_target_step_.clear();
+    step_start_ms_ = 0;
+    deadline_ms_ = 0;
+    delay_until_ms_ = 0;
     ctx_.at_retries = 0;
     ctx_.csq_retries = 0;
+
+    fsm_->clear_pending();
+    fsm_->post(ev_reset{});
 
     workflow_ = std::move(workflow);
 
@@ -239,7 +288,11 @@ void AtEngine::stop() {
     const auto st = status();
     if (st == EngineStatus::Running || st == EngineStatus::WaitingInteractive) {
         framer_.set_expect_prompt(false);
-        fsm_->sm.process_event(ev_cancel{});
+        delay_target_step_.clear();
+        deadline_ms_ = 0;
+        delay_until_ms_ = 0;
+        fsm_->clear_pending();
+        fsm_->post(ev_cancel{});
         if (workflow_) {
             workflow_->on_finish(EngineStatus::Cancelled, "Cancelled by user", ctx_);
         }
@@ -247,7 +300,37 @@ void AtEngine::stop() {
     }
 }
 
+void AtEngine::reset(bool clear_device_info) {
+    if (status() == EngineStatus::Running || status() == EngineStatus::WaitingInteractive) {
+        stop();
+    }
+
+    {
+        std::lock_guard<std::mutex> lock(rx_mutex_);
+        rx_queue_.clear();
+    }
+    framer_.reset();
+    framer_.set_expect_prompt(false);
+
+    workflow_.reset();
+    current_step_id_.clear();
+    last_error_.clear();
+    delay_target_step_.clear();
+    step_start_ms_ = 0;
+    deadline_ms_ = 0;
+    delay_until_ms_ = 0;
+    ctx_.at_retries = 0;
+    ctx_.csq_retries = 0;
+    if (clear_device_info) {
+        ctx_.device = DeviceInfo{};
+    }
+
+    fsm_->clear_pending();
+    fsm_->post(ev_reset{});
+}
+
 bool AtEngine::send_raw(std::string_view cmd) {
+    if (cmd.empty()) return false;
     if (status() == EngineStatus::Running || status() == EngineStatus::WaitingInteractive) {
         stop();
     }
@@ -281,8 +364,19 @@ bool AtEngine::send_bytes(const std::vector<uint8_t>& bytes, std::string_view di
 
 void AtEngine::on_serial_rx(const uint8_t* data, size_t len) {
     if (!data || len == 0) return;
+    constexpr size_t kMaxRxQueueBytes = 1024 * 1024;
     std::lock_guard<std::mutex> lock(rx_mutex_);
-    rx_queue_.insert(rx_queue_.end(), data, data + len);
+    if (rx_queue_.size() + len > kMaxRxQueueBytes) {
+        const size_t keep = (len < kMaxRxQueueBytes) ? (kMaxRxQueueBytes - len) : 0;
+        if (keep == 0) {
+            rx_queue_.clear();
+        } else if (rx_queue_.size() > keep) {
+            rx_queue_.erase(rx_queue_.begin(),
+                            rx_queue_.begin() + static_cast<std::ptrdiff_t>(rx_queue_.size() - keep));
+        }
+    }
+    const size_t copy_len = std::min(len, kMaxRxQueueBytes);
+    rx_queue_.insert(rx_queue_.end(), data + (len - copy_len), data + len);
 }
 
 void AtEngine::tick() {
@@ -300,11 +394,12 @@ void AtEngine::tick() {
 
         auto events = framer_.feed(local_rx.data(), local_rx.size());
         for (const auto& ev : events) {
-            fsm_->sm.process_event(ev_rx{&ev});
+            if (status() != EngineStatus::Running) break;
+            fsm_->post(ev_rx{ev});
         }
     }
 
-    fsm_->sm.process_event(ev_tick{});
+    fsm_->post(ev_tick{});
 }
 
 void AtEngine::enter_step(const std::string& step_id) {
@@ -330,7 +425,7 @@ void AtEngine::enter_step(const std::string& step_id) {
         framer_.set_expect_prompt(false);
         delay_until_ms_ = step_start_ms_ + std::max<int64_t>(0, step->delay_ms);
         delay_target_step_ = workflow_->next_step_id(step->id);
-        fsm_->sm.process_event(ev_begin_delay{});
+        fsm_->post(ev_begin_delay{});
         return;
     }
 
@@ -351,7 +446,7 @@ void AtEngine::enter_step(const std::string& step_id) {
         }
     }
 
-    fsm_->sm.process_event(ev_begin_step{});
+    fsm_->post(ev_begin_step{});
 }
 
 void AtEngine::handle_rx_event(const RxEvent& ev) {
@@ -429,7 +524,7 @@ void AtEngine::apply_transition(const StepTransition& tr) {
             framer_.set_expect_prompt(false);
             delay_until_ms_ = clock_.now_ms() + std::max<int64_t>(0, tr.delay_ms);
             delay_target_step_ = tr.target_step.empty() ? current_step_id_ : tr.target_step;
-            fsm_->sm.process_event(ev_begin_delay{});
+            fsm_->post(ev_begin_delay{});
             break;
         }
 
@@ -441,7 +536,7 @@ void AtEngine::apply_transition(const StepTransition& tr) {
             if (workflow_) {
                 workflow_->on_enter_interactive(ctx_);
             }
-            fsm_->sm.process_event(ev_enter_interactive{});
+            fsm_->post(ev_enter_interactive{});
             break;
 
         case StepTransition::Kind::Complete:
@@ -456,17 +551,20 @@ void AtEngine::apply_transition(const StepTransition& tr) {
 
 void AtEngine::finish_workflow(EngineStatus final_status, const std::string& message) {
     framer_.set_expect_prompt(false);
+    delay_target_step_.clear();
+    deadline_ms_ = 0;
+    delay_until_ms_ = 0;
     if (final_status == EngineStatus::Failed) {
         last_error_ = message;
         log_.log(LogLevel::Error, "Error: " + message + "\n");
-        fsm_->sm.process_event(ev_fail{});
+        fsm_->post(ev_fail{});
     } else if (final_status == EngineStatus::Completed) {
         if (!message.empty()) {
             log_.log(LogLevel::System, message + "\n");
         }
-        fsm_->sm.process_event(ev_complete{});
+        fsm_->post(ev_complete{});
     } else if (final_status == EngineStatus::Cancelled) {
-        fsm_->sm.process_event(ev_cancel{});
+        fsm_->post(ev_cancel{});
     }
 
     if (workflow_) {

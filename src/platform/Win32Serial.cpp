@@ -71,8 +71,18 @@ public:
         dcb.StopBits = ONESTOPBIT;
         dcb.Parity = NOPARITY;
         dcb.fBinary = TRUE;
+        dcb.fParity = FALSE;
+        dcb.fOutxCtsFlow = FALSE;
+        dcb.fOutxDsrFlow = FALSE;
         dcb.fDtrControl = DTR_CONTROL_ENABLE;
+        dcb.fDsrSensitivity = FALSE;
+        dcb.fTXContinueOnXoff = TRUE;
+        dcb.fOutX = FALSE;
+        dcb.fInX = FALSE;
+        dcb.fErrorChar = FALSE;
+        dcb.fNull = FALSE;
         dcb.fRtsControl = RTS_CONTROL_ENABLE;
+        dcb.fAbortOnError = FALSE;
         if (!SetCommState(handle_, &dcb)) {
             close();
             return false;
@@ -96,7 +106,7 @@ public:
             return false;
         }
 
-        PurgeComm(handle_, PURGE_RXCLEAR | PURGE_TXCLEAR);
+        PurgeComm(handle_, PURGE_RXABORT | PURGE_TXABORT | PURGE_RXCLEAR | PURGE_TXCLEAR);
 
         running_ = true;
         rx_thread_ = std::thread([this]() { rx_loop(); });
@@ -110,6 +120,7 @@ public:
             SetEvent(stop_event_);
         }
         if (handle_ != INVALID_HANDLE_VALUE) {
+            PurgeComm(handle_, PURGE_RXABORT | PURGE_TXABORT | PURGE_RXCLEAR | PURGE_TXCLEAR);
             CancelIoEx(handle_, nullptr);
         }
         if (rx_thread_.joinable()) {
@@ -125,8 +136,7 @@ public:
         }
 
         if (handle_ != INVALID_HANDLE_VALUE) {
-            EscapeCommFunction(handle_, CLRDTR);
-            EscapeCommFunction(handle_, CLRRTS);
+            // Do NOT deassert DTR/RTS on close: USB CDC/SIMCOM HS-USB ports can stall on immediate reopen.
             PurgeComm(handle_, PURGE_RXCLEAR | PURGE_TXCLEAR);
             CloseHandle(handle_);
             handle_ = INVALID_HANDLE_VALUE;
@@ -160,7 +170,7 @@ public:
     }
 
     void flush_rx() override {
-        if (handle_ != INVALID_HANDLE_VALUE) {
+        if (is_open()) {
             PurgeComm(handle_, PURGE_RXCLEAR);
         }
     }
@@ -185,7 +195,8 @@ private:
                     const DWORD wait_res = WaitForMultipleObjects(2, wait_handles, FALSE, INFINITE);
                     if (wait_res == WAIT_OBJECT_0 || !running_) {
                         CancelIoEx(handle_, &ov);
-                        GetOverlappedResult(handle_, &ov, &bytes_read, TRUE);
+                        WaitForSingleObject(ov.hEvent, 200);
+                        GetOverlappedResult(handle_, &ov, &bytes_read, FALSE);
                         break;
                     }
                     if (wait_res != WAIT_OBJECT_0 + 1) {
@@ -250,13 +261,19 @@ private:
                     if (!ok) {
                         const DWORD err = GetLastError();
                         if (err == ERROR_IO_PENDING) {
-                            const DWORD wres = WaitForMultipleObjects(2, ov_wait_handles, FALSE, INFINITE);
+                            const DWORD wres = WaitForMultipleObjects(2, ov_wait_handles, FALSE, 1000);
                             if (wres == WAIT_OBJECT_0 || !running_) {
                                 CancelIoEx(handle_, &ov);
-                                GetOverlappedResult(handle_, &ov, &written, TRUE);
+                                WaitForSingleObject(ov.hEvent, 200);
+                                GetOverlappedResult(handle_, &ov, &written, FALSE);
                                 return;
                             }
-                            if (wres != WAIT_OBJECT_0 + 1) return;
+                            if (wres != WAIT_OBJECT_0 + 1) {
+                                CancelIoEx(handle_, &ov);
+                                WaitForSingleObject(ov.hEvent, 200);
+                                GetOverlappedResult(handle_, &ov, &written, FALSE);
+                                break;
+                            }
                             if (!GetOverlappedResult(handle_, &ov, &written, FALSE)) {
                                 break;
                             }

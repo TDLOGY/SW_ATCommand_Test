@@ -337,3 +337,54 @@ EXPECT OK
         EXPECT_EQ(report->skipped, 1);
     }
 }
+
+TEST(ScriptRunnerExecTest, CancelMidStepMarksRunningAsSkippedAndFinishesOnce) {
+    auto parsed = parse_test_script(R"(
+name: Cancel Test
+steps:
+  - name: Step 1
+    send: AT
+  - name: Step 2
+    send: ATI
+  - name: Step 3
+    send: AT+CSQ
+)");
+    ASSERT_TRUE(parsed.ok);
+
+    MockSerialTransport serial;
+    FakeClock clock;
+    InMemoryFileSystem fs;
+    RecordingLogSink log;
+    AtEngine engine(serial, clock, fs, log);
+    serial.set_rx_callback([&](const uint8_t* d, size_t n) { engine.on_serial_rx(d, n); });
+    auto report = std::make_shared<ScriptReport>();
+
+    ASSERT_TRUE(engine.start(make_test_script_workflow(parsed.script, report)));
+    serial.inject_rx("OK\r\n");
+    engine.tick();
+
+    // Now on Step 2 (Running)
+    EXPECT_EQ(report->results[0].status, StepResultStatus::Pass);
+    EXPECT_EQ(report->results[1].status, StepResultStatus::Running);
+    EXPECT_EQ(report->results[2].status, StepResultStatus::Pending);
+
+    engine.stop();
+    engine.stop();  // Calling stop twice should be a no-op
+
+    EXPECT_EQ(engine.status(), EngineStatus::Cancelled);
+    EXPECT_EQ(report->results[0].status, StepResultStatus::Pass);
+    EXPECT_EQ(report->results[1].status, StepResultStatus::Skipped);
+    EXPECT_EQ(report->results[2].status, StepResultStatus::Skipped);
+    EXPECT_EQ(report->passed, 1);
+    EXPECT_EQ(report->failed, 0);
+    EXPECT_EQ(report->skipped, 2);
+
+    // Ensure summary report was logged only once
+    int summary_count = 0;
+    for (const auto& entry : log.entries) {
+        if (entry.second.find("=== AT Test Script Report ===") != std::string::npos) {
+            ++summary_count;
+        }
+    }
+    EXPECT_EQ(summary_count, 1);
+}

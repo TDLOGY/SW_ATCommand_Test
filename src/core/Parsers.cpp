@@ -35,11 +35,23 @@ std::string clean_value_after_prefix(std::string_view line, std::string_view pre
     std::string val(line.substr(pos + prefix.size()));
     remove_all(val, "\r");
     remove_all(val, "\n");
-    remove_all(val, "OK");
+    val = trim(val);
+    if (val.size() >= 2 && val.compare(val.size() - 2, 2, "OK") == 0) {
+        if (val.size() == 2 || std::isspace(static_cast<unsigned char>(val[val.size() - 3]))) {
+            val.erase(val.size() - 2);
+        }
+    }
     if (!val.empty() && val.front() == ':') {
         val.erase(0, 1);
     }
     return trim(val);
+}
+
+bool is_all_hex(std::string_view sv) {
+    if (sv.empty()) return false;
+    return std::all_of(sv.begin(), sv.end(), [](unsigned char c) {
+        return std::isxdigit(c) != 0;
+    });
 }
 
 bool is_all_digits(std::string_view sv) {
@@ -154,7 +166,8 @@ std::optional<int> parse_csq(std::string_view line) {
         ++i;
     }
     int rssi = std::atoi(std::string(rest.substr(start, i - start)).c_str());
-    if (rssi == 99) rssi = 0;
+    if (rssi == 99) return 0;
+    if (rssi < 0 || rssi > 31) return std::nullopt;
     return rssi;
 }
 
@@ -173,14 +186,17 @@ std::optional<std::string> parse_imsi(std::string_view line) {
 std::optional<std::string> parse_iccid(std::string_view line) {
     if (line.find("ERROR") != std::string_view::npos) return std::nullopt;
     std::string s(line);
-    remove_all(s, "OK");
+    remove_all(s, "+CICCID:");
     remove_all(s, "+ICCID:");
     remove_all(s, "+QCCID:");
     remove_all(s, " ");
     remove_all(s, "\r");
     remove_all(s, "\n");
     s = trim(s);
-    if (s.size() > 10) {
+    if (s.size() >= 2 && s.compare(s.size() - 2, 2, "OK") == 0) {
+        s.erase(s.size() - 2);
+    }
+    if (s.size() >= 15 && s.size() <= 22 && is_all_hex(s)) {
         return s;
     }
     return std::nullopt;

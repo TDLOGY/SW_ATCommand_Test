@@ -154,3 +154,74 @@ TEST(AtEngineTest, ConcurrentRxIngressIsThreadSafe) {
     EXPECT_EQ(engine.status(), EngineStatus::Completed);
     EXPECT_EQ(lines_seen, 200);
 }
+
+TEST(AtEngineTest, ResetAndRestartCleanlyFromEveryState) {
+    MockSerialTransport serial;
+    FakeClock clock;
+    InMemoryFileSystem fs;
+    RecordingLogSink log;
+    AtEngine engine(serial, clock, fs, log);
+    serial.set_rx_callback([&](const uint8_t* d, size_t n) { engine.on_serial_rx(d, n); });
+
+    auto make_two_step_wf = []() {
+        std::vector<AtStep> steps;
+        steps.push_back(AtStep{
+            .id = "s1",
+            .build_tx = [](const WorkflowContext&) { return TxPayload::from_text("AT\r\n"); },
+            .timeout_ms = 500,
+            .on_rx = [](const RxEvent& ev, WorkflowContext& ctx) {
+                if (ev.text == "OK") {
+                    ctx.device.model = "TEST_MODEL";
+                    return StepTransition::next();
+                }
+                return StepTransition::stay();
+            },
+        });
+        steps.push_back(AtStep{
+            .id = "s2",
+            .build_tx = [](const WorkflowContext&) { return TxPayload::from_text("ATI\r\n"); },
+            .timeout_ms = 500,
+            .on_rx = [](const RxEvent& ev, WorkflowContext&) {
+                if (ev.text == "OK") return StepTransition::complete("Done");
+                return StepTransition::stay();
+            },
+        });
+        return std::make_unique<StepListWorkflow>("TwoStep", std::move(steps));
+    };
+
+    // 1. Start and reset mid-run with clear_device_info = true
+    ASSERT_TRUE(engine.start(make_two_step_wf()));
+    serial.inject_rx("OK\r\n");
+    engine.tick();
+    EXPECT_EQ(engine.current_step_id(), "s2");
+    EXPECT_EQ(engine.device_info().model, "TEST_MODEL");
+
+    engine.reset(true);
+    EXPECT_EQ(engine.status(), EngineStatus::Idle);
+    EXPECT_TRUE(engine.active_workflow_name().empty());
+    EXPECT_TRUE(engine.current_step_id().empty());
+    EXPECT_TRUE(engine.device_info().model.empty());
+
+    // 2. Restart cleanly after reset and run to completion
+    ASSERT_TRUE(engine.start(make_two_step_wf()));
+    serial.inject_rx("OK\r\n");
+    engine.tick();
+    EXPECT_EQ(engine.current_step_id(), "s2");
+    serial.inject_rx("OK\r\n");
+    engine.tick();
+    EXPECT_EQ(engine.status(), EngineStatus::Completed);
+
+    // 3. Reset from Completed -> Idle -> restart after disconnect/reconnect
+    engine.reset(true);
+    EXPECT_EQ(engine.status(), EngineStatus::Idle);
+    serial.close();
+    EXPECT_FALSE(engine.start(make_two_step_wf()));
+    EXPECT_EQ(engine.status(), EngineStatus::Failed);
+
+    serial.open("MOCK", 115200);
+    engine.reset(false);
+    EXPECT_EQ(engine.status(), EngineStatus::Idle);
+    ASSERT_TRUE(engine.start(make_two_step_wf()));
+    EXPECT_EQ(engine.status(), EngineStatus::Running);
+    EXPECT_EQ(engine.current_step_id(), "s1");
+}

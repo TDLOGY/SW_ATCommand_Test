@@ -167,7 +167,13 @@ public:
                 }
                 return StepTransition::stay();
             },
-            .on_timeout = [](WorkflowContext&) { return StepTransition::jump("tcp_wait_connack_avail"); },
+            .on_timeout = [this](WorkflowContext&) {
+                if (connack_retries_ < 10) {
+                    ++connack_retries_;
+                    return StepTransition::jump("tcp_wait_connack_avail");
+                }
+                return StepTransition::fail("MQTT CONNACK timeout");
+            },
         });
 
         steps.push_back(AtStep{
@@ -288,13 +294,13 @@ public:
 
     std::optional<std::string> poll_interactive(WorkflowContext& /*ctx*/, int64_t now_ms) override {
         if (handle_) {
-            if (auto pub = handle_->pop_publish(); pub.has_value()) {
-                active_pkt_ = encode_publish(*pub, next_packet_id_++);
+            if (auto pub = handle_->pop_publish(); pub.has_value() && !pub->topic.empty()) {
+                active_pkt_ = encode_publish(*pub, alloc_packet_id());
                 last_ping_ms_ = now_ms;
                 return "tcp_pub_hdr";
             }
-            if (auto sub = handle_->pop_subscribe(); sub.has_value()) {
-                active_pkt_ = encode_subscribe(*sub, next_packet_id_++);
+            if (auto sub = handle_->pop_subscribe(); sub.has_value() && !sub->topic.empty()) {
+                active_pkt_ = encode_subscribe(*sub, alloc_packet_id());
                 last_ping_ms_ = now_ms;
                 return "tcp_sub_hdr";
             }
@@ -312,11 +318,18 @@ public:
     }
 
 private:
+    uint16_t alloc_packet_id() {
+        const uint16_t id = next_packet_id_++;
+        if (next_packet_id_ == 0) next_packet_id_ = 1;
+        return id;
+    }
+
     MqttConfig cfg_;
     std::shared_ptr<MqttSessionHandle> handle_;
     std::vector<uint8_t> connect_pkt_;
     std::vector<uint8_t> active_pkt_;
     uint16_t next_packet_id_ = 1;
+    int connack_retries_ = 0;
     bool connected_ = false;
     int64_t last_ping_ms_ = 0;
     int64_t last_poll_ms_ = 0;
@@ -354,11 +367,11 @@ public:
 
     std::optional<std::string> poll_interactive(WorkflowContext& /*ctx*/, int64_t /*now_ms*/) override {
         if (!handle_) return std::nullopt;
-        if (auto pub = handle_->pop_publish(); pub.has_value()) {
+        if (auto pub = handle_->pop_publish(); pub.has_value() && !pub->topic.empty()) {
             pub_req_ = std::move(*pub);
             return "at_pub_topic_hdr";
         }
-        if (auto sub = handle_->pop_subscribe(); sub.has_value()) {
+        if (auto sub = handle_->pop_subscribe(); sub.has_value() && !sub->topic.empty()) {
             sub_req_ = std::move(*sub);
             return "at_sub_topic_hdr";
         }
@@ -500,6 +513,9 @@ private:
                 if (contains(ev.text, "+CMQTTCONNECT: 0,0")) {
                     return StepTransition::enter_interactive(
                         "-------------------------\nMQTT Connected\n-------------------------\n");
+                }
+                if (contains(ev.text, "+CMQTTCONNECT: 0,") || ev.text == "ERROR") {
+                    return StepTransition::fail("MQTT Connect Failed: " + ev.text);
                 }
                 return StepTransition::stay();
             },
@@ -787,7 +803,7 @@ std::unique_ptr<IWorkflow> make_send_sms_workflow(SmsRequest req, DeviceInitOpti
             if (contains(ev.text, "OK")) {
                 return StepTransition::complete("SMS Sent");
             }
-            if (contains(ev.text, "+CMS ERROR:")) {
+            if (contains(ev.text, "+CMS ERROR:") || ev.text == "ERROR") {
                 return StepTransition::fail("SMS Sent Failed: " + ev.text);
             }
             return StepTransition::stay();

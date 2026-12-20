@@ -114,6 +114,7 @@ public:
 
     bool start(std::unique_ptr<IWorkflow> workflow);
     void stop();
+    void reset(bool clear_device_info = false);
     bool send_raw(std::string_view cmd);
     bool send_bytes(const std::vector<uint8_t>& bytes, std::string_view display_label = "");
 

@@ -79,9 +79,11 @@ int run_cli_script(const std::string& port, int baud, const std::string& script_
         std::cerr << "Error: Failed to open port " << port << " at " << baud << " baud\n";
         return 1;
     }
+    serial->flush_rx();
 
     auto report = std::make_shared<atcore::ScriptReport>();
     if (!engine.start(atcore::make_test_script_workflow(std::move(parsed.script), report))) {
+        engine.reset(true);
         serial->close();
         return 1;
     }
@@ -92,6 +94,7 @@ int run_cli_script(const std::string& port, int baud, const std::string& script_
         std::this_thread::sleep_for(std::chrono::milliseconds(10));
     }
 
+    engine.reset(true);
     serial->close();
     return report->all_passed() ? 0 : 1;
 }

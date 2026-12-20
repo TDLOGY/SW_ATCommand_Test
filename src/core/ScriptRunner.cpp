@@ -147,6 +147,9 @@ public:
     }
 
     void on_finish(EngineStatus /*status*/, const std::string& /*message*/, WorkflowContext& ctx) override {
+        if (finished_) return;
+        finished_ = true;
+
         int64_t total = 0;
         int passed = 0;
         int failed = 0;
@@ -155,7 +158,9 @@ public:
             total += r.duration_ms;
             if (r.status == StepResultStatus::Pass) ++passed;
             else if (r.status == StepResultStatus::Fail || r.status == StepResultStatus::Timeout) ++failed;
-            else if (r.status == StepResultStatus::Pending || r.status == StepResultStatus::Skipped) {
+            else if (r.status == StepResultStatus::Pending ||
+                     r.status == StepResultStatus::Running ||
+                     r.status == StepResultStatus::Skipped) {
                 r.status = StepResultStatus::Skipped;
                 ++skipped;
             }
@@ -357,6 +362,7 @@ private:
     TestScript script_;
     std::shared_ptr<ScriptReport> report_;
     std::vector<RuntimeStepState> runtime_;
+    bool finished_ = false;
 };
 
 }  // namespace
@@ -576,6 +582,14 @@ ScriptParseResult parse_yaml_script(std::string_view text, std::string_view base
                 current.expect_substrings.end()) {
                 current.expect_substrings.push_back("OK");
             }
+        }
+        if (!current.is_delay_only &&
+            current.expect_substrings.empty() &&
+            current.expect_regexes.empty()) {
+            out.ok = false;
+            out.error = "YAML step with expect_ok: false must specify 'expect' or 'regex'";
+            out.error_line = current.source_line;
+            return false;
         }
         out.script.steps.push_back(std::move(current));
         current = ScriptStep{};

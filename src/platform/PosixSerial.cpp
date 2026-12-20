@@ -90,6 +90,7 @@ public:
         if (rx_thread_.joinable()) {
             rx_thread_.join();
         }
+        std::lock_guard<std::mutex> lock(write_mutex_);
         if (fd_ >= 0) {
             tcflush(fd_, TCIOFLUSH);
             ::close(fd_);
@@ -97,7 +98,7 @@ public:
         }
     }
 
-    bool is_open() const override { return fd_ >= 0; }
+    bool is_open() const override { return fd_ >= 0 && running_; }
 
     bool write(const uint8_t* data, size_t len) override {
         std::lock_guard<std::mutex> lock(write_mutex_);
@@ -125,6 +126,7 @@ public:
     }
 
     void flush_rx() override {
+        std::lock_guard<std::mutex> lock(write_mutex_);
         if (fd_ >= 0) tcflush(fd_, TCIFLUSH);
     }
 
@@ -136,15 +138,20 @@ private:
             pfd.fd = fd_;
             pfd.events = POLLIN;
             int rc = ::poll(&pfd, 1, 50);
-            if (rc > 0 && (pfd.revents & POLLIN)) {
-                ssize_t n = ::read(fd_, buf, sizeof(buf));
-                if (n > 0) {
-                    RxCallback cb;
-                    {
-                        std::lock_guard<std::mutex> lock(cb_mutex_);
-                        cb = rx_cb_;
+            if (rc > 0) {
+                if (pfd.revents & (POLLERR | POLLHUP | POLLNVAL)) {
+                    break;
+                }
+                if (pfd.revents & POLLIN) {
+                    ssize_t n = ::read(fd_, buf, sizeof(buf));
+                    if (n > 0) {
+                        RxCallback cb;
+                        {
+                            std::lock_guard<std::mutex> lock(cb_mutex_);
+                            cb = rx_cb_;
+                        }
+                        if (cb) cb(buf, static_cast<size_t>(n));
                     }
-                    if (cb) cb(buf, static_cast<size_t>(n));
                 }
             } else if (rc < 0 && errno != EINTR) {
                 break;
