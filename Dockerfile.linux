@@ -1,0 +1,22 @@
+FROM ubuntu:22.04
+
+ENV DEBIAN_FRONTEND=noninteractive
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    build-essential \
+    cmake \
+    ninja-build \
+    git \
+    pkg-config \
+    libsdl2-dev \
+    libgl1-mesa-dev \
+    ca-certificates \
+    && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /workspace
+
+ENV IN_DOCKER=1
+ENV BUILD_DIR=/tmp/atcommandtest-linux-build
+ENV OUT_DIR=/out
+
+CMD ["bash", "/workspace/release/build_linux.sh"]

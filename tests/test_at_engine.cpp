@@ -1,0 +1,156 @@
+#include "atcore/AtEngine.hpp"
+#include "fakes/FakeClock.hpp"
+#include "fakes/InMemoryFileSystem.hpp"
+#include "fakes/MockSerialTransport.hpp"
+#include "fakes/RecordingLogSink.hpp"
+
+#include <atomic>
+#include <gtest/gtest.h>
+#include <thread>
+
+using namespace atcore;
+using namespace testfakes;
+
+TEST(AtEngineTest, ExecutesStepsAndHandlesTimeoutInMilliseconds) {
+    MockSerialTransport serial;
+    FakeClock clock;
+    InMemoryFileSystem fs;
+    RecordingLogSink log;
+    AtEngine engine(serial, clock, fs, log);
+    serial.set_rx_callback([&](const uint8_t* d, size_t n) { engine.on_serial_rx(d, n); });
+
+    std::vector<AtStep> steps;
+    steps.push_back(AtStep{
+        .id = "s1",
+        .build_tx = [](const WorkflowContext&) { return TxPayload::from_text("AT\r\n"); },
+        .timeout_ms = 500,
+        .on_rx = [](const RxEvent& ev, WorkflowContext&) {
+            if (ev.text.find("OK") != std::string::npos) return StepTransition::next();
+            return StepTransition::stay();
+        },
+        .on_timeout = nullptr,
+    });
+    steps.push_back(AtStep{
+        .id = "s2",
+        .build_tx = [](const WorkflowContext&) { return TxPayload::from_text("ATE0\r\n"); },
+        .timeout_ms = 1000,
+        .on_rx = [](const RxEvent& ev, WorkflowContext&) {
+            if (ev.text.find("OK") != std::string::npos) return StepTransition::complete("done");
+            return StepTransition::stay();
+        },
+        .on_timeout = nullptr,
+    });
+
+    ASSERT_TRUE(engine.start(std::make_unique<StepListWorkflow>("Test", std::move(steps))));
+    EXPECT_EQ(engine.status(), EngineStatus::Running);
+    EXPECT_EQ(serial.last_tx_text(), "AT\r\n");
+
+    clock.advance(499);
+    engine.tick();
+    EXPECT_EQ(engine.status(), EngineStatus::Running);
+
+    serial.inject_rx("OK\r\n");
+    engine.tick();
+    EXPECT_EQ(engine.current_step_id(), "s2");
+    EXPECT_EQ(serial.last_tx_text(), "ATE0\r\n");
+
+    // Exceed s2's 1000 ms timeout -> Failed
+    clock.advance(1001);
+    engine.tick();
+    EXPECT_EQ(engine.status(), EngineStatus::Failed);
+    EXPECT_NE(engine.last_error().find("Timeout"), std::string::npos);
+}
+
+TEST(AtEngineTest, SupportsRetryAfterDelayAndStop) {
+    MockSerialTransport serial;
+    FakeClock clock;
+    InMemoryFileSystem fs;
+    RecordingLogSink log;
+    AtEngine engine(serial, clock, fs, log);
+    serial.set_rx_callback([&](const uint8_t* d, size_t n) { engine.on_serial_rx(d, n); });
+
+    int attempts = 0;
+    std::vector<AtStep> steps;
+    steps.push_back(AtStep{
+        .id = "poll",
+        .build_tx = [&](const WorkflowContext&) {
+            ++attempts;
+            return TxPayload::from_text("AT+CSQ\r\n");
+        },
+        .timeout_ms = 2000,
+        .on_rx = [](const RxEvent& ev, WorkflowContext&) {
+            if (ev.text == "+CSQ: 0,0") return StepTransition::retry_after(2000, "poll");
+            if (ev.text == "OK") return StepTransition::complete();
+            return StepTransition::stay();
+        },
+        .on_timeout = nullptr,
+    });
+
+    ASSERT_TRUE(engine.start(std::make_unique<StepListWorkflow>("Poll", std::move(steps))));
+    EXPECT_EQ(attempts, 1);
+
+    serial.inject_rx("+CSQ: 0,0\r\n");
+    engine.tick();
+    clock.advance(1999);
+    engine.tick();
+    EXPECT_EQ(attempts, 1);
+
+    clock.advance(1);
+    engine.tick();
+    EXPECT_EQ(attempts, 2);
+
+    engine.stop();
+    EXPECT_EQ(engine.status(), EngineStatus::Cancelled);
+}
+
+TEST(AtEngineTest, HandlesDisconnectedSendRawGracefully) {
+    MockSerialTransport serial;
+    serial.force_open(false);
+    FakeClock clock;
+    InMemoryFileSystem fs;
+    RecordingLogSink log;
+    AtEngine engine(serial, clock, fs, log);
+
+    EXPECT_FALSE(engine.send_raw("AT\r\n"));
+    EXPECT_TRUE(log.contains_level(LogLevel::Error, "not connected"));
+}
+
+TEST(AtEngineTest, ConcurrentRxIngressIsThreadSafe) {
+    MockSerialTransport serial;
+    FakeClock clock;
+    InMemoryFileSystem fs;
+    RecordingLogSink log;
+    AtEngine engine(serial, clock, fs, log);
+
+    int lines_seen = 0;
+    std::vector<AtStep> steps;
+    steps.push_back(AtStep{
+        .id = "sink",
+        .build_tx = [](const WorkflowContext&) { return TxPayload::from_text("AT\r\n"); },
+        .timeout_ms = 5000,
+        .on_rx = [&](const RxEvent& ev, WorkflowContext&) {
+            if (ev.kind == RxEvent::Kind::Line) ++lines_seen;
+            return lines_seen >= 200 ? StepTransition::complete() : StepTransition::stay();
+        },
+        .on_timeout = nullptr,
+    });
+    ASSERT_TRUE(engine.start(std::make_unique<StepListWorkflow>("Stress", std::move(steps))));
+
+    std::atomic<bool> producer_done{false};
+    std::thread producer([&] {
+        const std::string line = "LINE_DATA\r\n";
+        for (int i = 0; i < 200; ++i) {
+            engine.on_serial_rx(reinterpret_cast<const uint8_t*>(line.data()), line.size());
+        }
+        producer_done = true;
+    });
+
+    while (!producer_done || engine.status() == EngineStatus::Running) {
+        engine.tick();
+        if (producer_done && lines_seen >= 200) break;
+    }
+    producer.join();
+
+    EXPECT_EQ(engine.status(), EngineStatus::Completed);
+    EXPECT_EQ(lines_seen, 200);
+}

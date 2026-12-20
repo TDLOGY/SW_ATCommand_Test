@@ -1,0 +1,40 @@
+name: Quick Modem Check
+defaults:
+  timeout: 2000
+  on_fail: continue
+  expect_ok: true
+
+steps:
+  - name: Alive
+    send: AT
+    on_fail: stop
+
+  - name: Disable Echo
+    send: ATE0
+    on_fail: stop
+
+  - name: SIM Ready
+    send: AT+CPIN?
+    expect: '+CPIN: READY'
+    timeout: 3000
+    print: 'SIM: $LAST'
+
+  - name: IMEI
+    send: AT+CGSN
+    regex: '(\d{15})'
+    print: 'IMEI=$1'
+
+  - name: Signal Quality
+    send: AT+CSQ
+    regex: '\+CSQ:\s*(\d+),(\d+)'
+    fail: '+CSQ: 99'
+    timeout: 3000
+    print: 'RSSI=$1, BER=$2'
+
+  - name: Pause
+    delay: 500
+
+  - name: Network Info
+    send: AT+CPSI?
+    timeout: 3000
+    print: 'CPSI=$LAST'

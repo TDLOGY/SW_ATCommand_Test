@@ -1,0 +1,113 @@
+name: LYNQ Health Check (L511C / L501 / L502)
+defaults:
+  timeout: 2000
+  on_fail: continue
+  expect_ok: true
+
+steps:
+  - name: Modem Alive
+    send: AT
+    on_fail: stop
+    print: 'Modem alive'
+
+  - name: Disable Echo
+    send: ATE0
+    on_fail: stop
+
+  - name: Verbose Errors
+    send: AT+CMEE=2
+
+  - name: Product Info
+    send: ATI
+    print: 'Info: $LAST'
+
+  - name: Manufacturer
+    send: AT+CGMI
+    print: 'Manufacturer: $LAST'
+
+  - name: Model
+    send: AT+CGMM
+    print: 'Model: $LAST'
+
+  - name: Firmware Revision
+    send: AT+CGMR
+    print: 'FW: $LAST'
+
+  - name: Module IMEI
+    send: AT+CGSN
+    regex: '(\d{15})'
+    print: 'IMEI=$1'
+
+  - name: SIM Card Ready
+    send: AT+CPIN?
+    expect: '+CPIN: READY'
+    timeout: 3000
+    print: 'SIM=$LAST'
+
+  - name: SIM IMSI
+    send: AT+CIMI
+    regex: '(\d{14,15})'
+    print: 'IMSI=$1'
+
+  - name: SIM ICCID
+    send: AT+ICCID
+    regex: '(\d{18,22})'
+    print: 'ICCID=$1'
+
+  - name: Signal Quality
+    send: AT+CSQ
+    regex: '\+CSQ:\s*(\d+),(\d+)'
+    fail: '+CSQ: 99'
+    timeout: 3000
+    print: 'RSSI=$1, BER=$2'
+
+  - name: Extended Signal Quality
+    send: AT+CESQ
+    expect: '+CESQ:'
+    print: 'CESQ=$LAST'
+
+  - name: GSM Registration
+    send: AT+CREG?
+    expect: '+CREG:'
+    print: 'CREG=$LAST'
+
+  - name: LTE Registration
+    send: AT+CEREG?
+    expect: '+CEREG:'
+    print: 'CEREG=$LAST'
+
+  - name: UE System Info
+    send: AT+CPSI?
+    expect: '+CPSI:'
+    timeout: 3000
+    print: 'UE=$LAST'
+
+  - name: Preferred Network Mode
+    send: AT+CNMP?
+    expect: '+CNMP:'
+    print: 'CNMP=$LAST'
+
+  - name: Operator
+    send: AT+COPS?
+    expect: '+COPS:'
+    timeout: 3000
+    print: 'Operator=$LAST'
+
+  - name: Packet Attach
+    send: AT+CGATT?
+    expect: '+CGATT:'
+    print: 'PSAttach=$LAST'
+
+  - name: PDP IP Address
+    send: AT+CGPADDR
+    print: 'IP=$LAST'
+
+  - name: Nearby Cell Info
+    send: AT+CELLINFO
+    timeout: 3000
+    print: 'Cells=$LAST'
+
+  - name: LBS Position
+    send: AT+GTPOS=2
+    timeout: 5000
+    print: 'LBS=$LAST'

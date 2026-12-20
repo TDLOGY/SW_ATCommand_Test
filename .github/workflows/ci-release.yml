@@ -1,0 +1,151 @@
+name: CI & Release
+
+on:
+  push:
+    branches: [master, main]
+    tags: ['v*']
+  pull_request:
+    branches: [master, main]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Release version (used when triggered manually)'
+        required: false
+        default: '2.0.0'
+
+jobs:
+  build-linux:
+    name: Linux x86_64 (Ubuntu 22.04)
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install build & runtime dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential \
+            cmake \
+            ninja-build \
+            pkg-config \
+            libsdl2-dev \
+            libgl1-mesa-dev
+
+      - name: Resolve version
+        id: ver
+        run: |
+          if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
+            echo "version=${GITHUB_REF#refs/tags/v}" >> "$GITHUB_OUTPUT"
+          elif [[ -n "${{ inputs.version }}" ]]; then
+            echo "version=${{ inputs.version }}" >> "$GITHUB_OUTPUT"
+          else
+            echo "version=2.0.0" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Build, test, and package Linux release
+        env:
+          VERSION: ${{ steps.ver.outputs.version }}
+          OUT_DIR: ${{ github.workspace }}/dist
+        run: bash release/build_linux.sh
+
+      - name: Upload Linux release artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: linux-x86_64
+          path: dist/*.tar.gz
+          if-no-files-found: error
+
+  build-windows:
+    name: Windows x64 (MSYS2 MinGW64)
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: msys2 {0}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup MSYS2 UCRT64
+        uses: msys2/setup-msys2@v2
+        with:
+          msystem: UCRT64
+          update: true
+          install: >-
+            mingw-w64-ucrt-x86_64-gcc
+            mingw-w64-ucrt-x86_64-binutils
+            mingw-w64-ucrt-x86_64-cmake
+            mingw-w64-ucrt-x86_64-ninja
+            mingw-w64-ucrt-x86_64-SDL2
+            zip
+
+      - name: Resolve version
+        id: ver
+        run: |
+          if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
+            echo "version=${GITHUB_REF#refs/tags/v}" >> "$GITHUB_OUTPUT"
+          elif [[ -n "${{ inputs.version }}" ]]; then
+            echo "version=${{ inputs.version }}" >> "$GITHUB_OUTPUT"
+          else
+            echo "version=2.0.0" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Configure, build, and test
+        run: |
+          cmake -S . -B build/windows-ucrt64 -G Ninja \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DAT_BUILD_GUI=ON \
+            -DAT_BUILD_TESTS=ON
+          cmake --build build/windows-ucrt64
+          ctest --test-dir build/windows-ucrt64 --output-on-failure
+
+      - name: Package Windows release
+        env:
+          VERSION: ${{ steps.ver.outputs.version }}
+        run: |
+          STAGE_NAME="ATCommandTest-v${VERSION}-windows-x64"
+          STAGE_DIR="dist/${STAGE_NAME}"
+          rm -rf "${STAGE_DIR}" dist
+          mkdir -p "${STAGE_DIR}/scripts"
+          cp build/windows-ucrt64/at_command_test.exe "${STAGE_DIR}/"
+          cp build/windows-ucrt64/*.dll "${STAGE_DIR}/"
+          cp scripts/*.yaml "${STAGE_DIR}/scripts/"
+          cp README.md GUIDELINE.md "${STAGE_DIR}/"
+          (cd dist && zip -r "${STAGE_NAME}.zip" "${STAGE_NAME}")
+          rm -rf "${STAGE_DIR}"
+
+      - name: Upload Windows release artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-x64
+          path: dist/*.zip
+          if-no-files-found: error
+
+  release:
+    name: Publish GitHub Release
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [build-linux, build-windows]
+    runs-on: ubuntu-22.04
+    permissions:
+      contents: write
+    steps:
+      - name: Download all release artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+          merge-multiple: true
+
+      - name: Generate SHA256SUMS.txt
+        run: |
+          cd artifacts
+          sha256sum *.zip *.tar.gz > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          files: |
+            artifacts/*.zip
+            artifacts/*.tar.gz
+            artifacts/SHA256SUMS.txt

@@ -1,0 +1,39 @@
+# Sample AT Command Test Script
+# Supports both 1-line shorthand and structured multi-line STEP blocks.
+
+# Quick 1-line checks:
+AT => OK | timeout=2000 | print=Modem alive: $LAST
+ATE0 => OK
+
+STEP Check SIM Status
+SEND AT+CPIN?
+EXPECT +CPIN: READY
+EXPECT OK
+TIMEOUT 3000
+ON_FAIL continue
+PRINT SIM ready: $LAST
+
+STEP Read IMEI (15 digits)
+SEND AT+CGSN
+EXPECT_REGEX (\d{15})
+EXPECT OK
+TIMEOUT 2000
+PRINT Module IMEI = $1
+
+STEP Check Signal Quality
+SEND AT+CSQ
+EXPECT_REGEX \+CSQ:\s*(\d+),(\d+)
+EXPECT_FAIL +CSQ: 99
+EXPECT OK
+TIMEOUT 3000
+ON_FAIL continue
+PRINT RSSI=$1, BER=$2
+
+STEP Pause Before Network Info
+DELAY 500
+
+STEP Query UE System Info
+SEND AT+CPSI?
+EXPECT OK
+TIMEOUT 3000
+PRINT CPSI=$LAST

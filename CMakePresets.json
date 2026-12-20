@@ -1,0 +1,66 @@
+{
+  "version": 6,
+  "configurePresets": [
+    {
+      "name": "tests-only",
+      "displayName": "Headless Unit Tests Only",
+      "generator": "Ninja",
+      "binaryDir": "${sourceDir}/build/tests-only",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Debug",
+        "AT_BUILD_GUI": "OFF",
+        "AT_BUILD_TESTS": "ON"
+      }
+    },
+    {
+      "name": "windows-mingw",
+      "displayName": "Windows MinGW64 (GUI + Tests)",
+      "generator": "Ninja",
+      "binaryDir": "${sourceDir}/build/windows-mingw",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release",
+        "CMAKE_C_COMPILER": "C:/Program Files/GNU Octave/Octave-11.3.0/mingw64/bin/gcc.exe",
+        "CMAKE_CXX_COMPILER": "C:/Program Files/GNU Octave/Octave-11.3.0/mingw64/bin/g++.exe",
+        "CMAKE_AR": "C:/Program Files/GNU Octave/Octave-11.3.0/mingw64/bin/ar.exe",
+        "CMAKE_RANLIB": "C:/Program Files/GNU Octave/Octave-11.3.0/mingw64/bin/ranlib.exe",
+        "CMAKE_RC_COMPILER": "C:/Program Files/GNU Octave/Octave-11.3.0/mingw64/bin/windres.exe",
+        "CMAKE_PREFIX_PATH": "C:/Program Files/GNU Octave/Octave-11.3.0/mingw64",
+        "AT_BUILD_GUI": "ON",
+        "AT_BUILD_TESTS": "ON"
+      }
+    },
+    {
+      "name": "linux-gcc",
+      "displayName": "Linux GCC (GUI + Tests)",
+      "generator": "Ninja",
+      "binaryDir": "${sourceDir}/build/linux-gcc",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release",
+        "AT_BUILD_GUI": "ON",
+        "AT_BUILD_TESTS": "ON"
+      }
+    }
+  ],
+  "buildPresets": [
+    { "name": "tests-only", "configurePreset": "tests-only" },
+    { "name": "windows-mingw", "configurePreset": "windows-mingw" },
+    { "name": "linux-gcc", "configurePreset": "linux-gcc" }
+  ],
+  "testPresets": [
+    {
+      "name": "tests-only",
+      "configurePreset": "tests-only",
+      "output": { "outputOnFailure": true }
+    },
+    {
+      "name": "windows-mingw",
+      "configurePreset": "windows-mingw",
+      "output": { "outputOnFailure": true }
+    },
+    {
+      "name": "linux-gcc",
+      "configurePreset": "linux-gcc",
+      "output": { "outputOnFailure": true }
+    }
+  ]
+}
