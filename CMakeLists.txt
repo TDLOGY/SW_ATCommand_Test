@@ -195,6 +195,7 @@ if(AT_BUILD_GUI)
         src/ui/MainApp.cpp
         ${APP_ICON_OBJ}
     )
+    set_target_properties(at_command_test PROPERTIES OUTPUT_NAME "AT_Command_Test")
     target_include_directories(at_command_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
     target_compile_definitions(at_command_test PRIVATE SDL_MAIN_HANDLED)
     target_link_libraries(at_command_test PRIVATE

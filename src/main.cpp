@@ -45,10 +45,10 @@ public:
 void print_usage() {
     std::cout << "AT Command Test v2.0\n"
               << "Usage:\n"
-              << "  at_command_test                                     Launch GUI\n"
-              << "  at_command_test --port <PORT> [--baud <N>] --script <FILE>\n"
+              << "  AT_Command_Test                                     Launch GUI\n"
+              << "  AT_Command_Test --port <PORT> [--baud <N>] --script <FILE>\n"
               << "                                                      Run AT test script headlessly\n"
-              << "  at_command_test --help                              Show this help\n";
+              << "  AT_Command_Test --help                              Show this help\n";
 }
 
 int run_cli_script(const std::string& port, int baud, const std::string& script_path) {
@@ -62,7 +62,8 @@ int run_cli_script(const std::string& port, int baud, const std::string& script_
         return 1;
     }
 
-    auto parsed = atcore::parse_test_script(*script_text);
+    const std::string base_dir = std::filesystem::path(script_path).parent_path().string();
+    auto parsed = atcore::parse_test_script(*script_text, base_dir);
     if (!parsed.ok) {
         std::cerr << "Script parse error on line " << parsed.error_line << ": " << parsed.error << "\n";
         return 1;

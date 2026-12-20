@@ -73,14 +73,25 @@ TEST(ScriptRunnerParseTest, AllBundledModuleScriptsParseCleanly) {
         ASSERT_TRUE(ifs.is_open()) << entry.path();
         std::ostringstream oss;
         oss << ifs.rdbuf();
-        auto res = parse_test_script(oss.str());
+        auto res = parse_test_script(oss.str(), dir.string());
         EXPECT_TRUE(res.ok) << entry.path().filename() << " line " << res.error_line << ": " << res.error;
-        EXPECT_GE(res.script.steps.size(), 10u) << entry.path().filename();
+        if (entry.path().filename() == "01_UNIVERSAL_3GPP_INFO.yaml") {
+            EXPECT_GE(res.script.steps.size(), 20u);
+        } else {
+            // Vendor scripts inherit 01_UNIVERSAL_3GPP_INFO.yaml via include:
+            EXPECT_GT(res.script.steps.size(), 23u) << entry.path().filename();
+        }
         ++count;
     }
     EXPECT_EQ(count, 5);
 }
 #endif
+
+TEST(ScriptRunnerParseTest, MissingIncludeReportsErrorLine) {
+    auto res = parse_test_script("name: Bad\ninclude: DOES_NOT_EXIST.yaml\nsteps:\n  - send: AT\n");
+    EXPECT_FALSE(res.ok);
+    EXPECT_EQ(res.error_line, 2);
+}
 
 TEST(ScriptRunnerParseTest, ParsesYamlDefaultsListsAndErrors) {
     const std::string yaml = R"(

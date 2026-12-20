@@ -14,10 +14,12 @@ New-Item -ItemType Directory -Force -Path $DistDir | Out-Null
 function Build-WindowsRelease {
     Write-Host "==> Building AT Command Test v$Version for Windows x64" -ForegroundColor Cyan
 
-    $running = Get-Process -Name "at_command_test" -ErrorAction SilentlyContinue
-    if ($running) {
-        Stop-Process -Name "at_command_test" -Force -ErrorAction SilentlyContinue
-        Start-Sleep -Milliseconds 300
+    foreach ($proc in @("AT_Command_Test", "at_command_test")) {
+        $running = Get-Process -Name $proc -ErrorAction SilentlyContinue
+        if ($running) {
+            Stop-Process -Name $proc -Force -ErrorAction SilentlyContinue
+            Start-Sleep -Milliseconds 300
+        }
     }
 
     Push-Location $RepoRoot
@@ -43,7 +45,7 @@ function Build-WindowsRelease {
     New-Item -ItemType Directory -Force -Path $StageDir, (Join-Path $StageDir "scripts") | Out-Null
 
     $Files = @(
-        "at_command_test.exe",
+        "AT_Command_Test.exe",
         "SDL2.dll",
         "libstdc++-6.dll",
         "libgcc_s_seh-1.dll",

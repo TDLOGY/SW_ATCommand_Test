@@ -44,11 +44,11 @@ STAGE_DIR="/tmp/${STAGE_NAME}"
 rm -rf "${STAGE_DIR}"
 mkdir -p "${STAGE_DIR}/scripts" "${STAGE_DIR}/assets"
 
-cp "${BUILD_DIR}/at_command_test" "${STAGE_DIR}/at_command_test"
+cp "${BUILD_DIR}/AT_Command_Test" "${STAGE_DIR}/AT_Command_Test"
 if command -v strip >/dev/null 2>&1; then
-    strip --strip-unneeded "${STAGE_DIR}/at_command_test" || true
+    strip --strip-unneeded "${STAGE_DIR}/AT_Command_Test" || true
 fi
-chmod +x "${STAGE_DIR}/at_command_test"
+chmod +x "${STAGE_DIR}/AT_Command_Test"
 
 cp -r "${SRC_DIR}/scripts/"*.yaml "${STAGE_DIR}/scripts/"
 cp "${SRC_DIR}/assets/LOGO_TD.ico" "${STAGE_DIR}/assets/LOGO_TD.ico"
@@ -64,7 +64,7 @@ if command -v ldconfig >/dev/null 2>&1 && ! ldconfig -p | grep -q "libSDL2-2.0.s
     echo "Install it with: sudo apt install libsdl2-2.0-0 libgl1"
     exit 1
 fi
-exec "${DIR}/at_command_test" "$@"
+exec "${DIR}/AT_Command_Test" "$@"
 EOF
 chmod +x "${STAGE_DIR}/run.sh"
 

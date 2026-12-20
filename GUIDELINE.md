@@ -70,8 +70,10 @@ The project is split into three strict layers:
 The recommended format is **YAML** (`.yaml`), which supports shared `defaults:`, clean single-quoted regexes, inline/block lists, and readable `steps:`. *(Legacy `STEP`/`SEND` and 1-line `CMD => EXPECT` scripts remain supported.)*
 
 ### YAML Structure
+Use `include:` to inherit steps from a base script (such as `01_UNIVERSAL_3GPP_INFO.yaml`):
 ```yaml
-name: Example Modem Check
+name: Example Vendor Check
+include: 01_UNIVERSAL_3GPP_INFO.yaml
 defaults:
   timeout: 2000        # default ms timeout
   on_fail: continue    # stop | continue
@@ -128,4 +130,3 @@ See [examples/modem_check.yaml](examples/modem_check.yaml) and [scripts/](script
 - **Headers**: Use `#pragma once` and include paths relative to `include/` (e.g. `#include "atcore/AtEngine.hpp"`).
 - **SDL2 entry point**: Guard `#define SDL_MAIN_HANDLED` with `#ifndef SDL_MAIN_HANDLED` before `#include <SDL.h>` so both GCC/MinGW and Linux builds avoid macro redefinition warnings and keep standard `int main(int argc, char** argv)`.
 - **Platform guards**: Keep Windows code inside `#ifdef _WIN32` (`src/platform/Win32Serial.cpp`) and POSIX code inside `#ifndef _WIN32` (`src/platform/PosixSerial.cpp`).
-- **Legacy code**: Do not modify files inside `legacy_csharp/`; it is kept strictly as a read-only historical reference.

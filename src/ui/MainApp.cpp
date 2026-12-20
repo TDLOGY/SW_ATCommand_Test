@@ -12,6 +12,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cctype>
 #include <cmath>
 #include <cstdio>
 #include <filesystem>
@@ -116,6 +117,9 @@ ImFont* load_font_candidate(
 std::string prettify_script_name(const std::filesystem::path& p) {
     std::string stem = p.stem().string();
     std::replace(stem.begin(), stem.end(), '_', ' ');
+    std::transform(stem.begin(), stem.end(), stem.begin(), [](unsigned char c) {
+        return static_cast<char>(std::toupper(c));
+    });
     return stem;
 }
 
@@ -681,7 +685,8 @@ void MainApp::render_tab_scripts_info() {
 
     // Action row
     if (styled_button("Run Script", kAccentBlue, kAccentBlueHover, kAccentBlueAct, ImVec2(s(110.0f), 0.0f))) {
-        auto parsed = atcore::parse_test_script(script_text_);
+        const std::string base_dir = std::filesystem::path(script_path_).parent_path().string();
+        auto parsed = atcore::parse_test_script(script_text_, base_dir);
         if (!parsed.ok) {
             script_parse_error_ = "Line " + std::to_string(parsed.error_line) + ": " + parsed.error;
             log_sink_.log(atcore::LogLevel::Error, "[SCRIPT PARSE] " + script_parse_error_ + "\n");

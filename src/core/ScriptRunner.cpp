@@ -4,6 +4,8 @@
 #include <algorithm>
 #include <cctype>
 #include <cstdlib>
+#include <filesystem>
+#include <fstream>
 #include <regex>
 #include <sstream>
 
@@ -517,14 +519,25 @@ bool is_yaml_script(std::string_view text) {
     return false;
 }
 
-ScriptParseResult parse_yaml_script(std::string_view text) {
+ScriptParseResult parse_yaml_script(std::string_view text, std::string_view base_dir, int depth) {
     ScriptParseResult out;
+    if (depth > 4) {
+        out.ok = false;
+        out.error = "Maximum YAML include depth exceeded (circular include?)";
+        out.error_line = 1;
+        return out;
+    }
+
     std::istringstream iss{std::string(text)};
     std::string raw_line;
     int line_no = 0;
 
-    enum class Section { None, Defaults, Steps };
+    enum class Section { None, Defaults, Include, Steps };
     Section section = Section::None;
+
+    std::vector<ScriptStep> own_steps;
+    std::vector<std::string> pending_includes;
+    std::vector<int> pending_include_lines;
 
     int64_t default_timeout_ms = 2000;
     OnFailPolicy default_on_fail = OnFailPolicy::Stop;
@@ -570,6 +583,43 @@ ScriptParseResult parse_yaml_script(std::string_view text) {
         in_step = false;
         active_list_key.clear();
         list_key_indent = -1;
+        return true;
+    };
+
+    auto resolve_includes = [&]() -> bool {
+        if (pending_includes.empty()) return true;
+        std::vector<ScriptStep> base_steps;
+        for (size_t i = 0; i < pending_includes.size(); ++i) {
+            std::filesystem::path inc_path(pending_includes[i]);
+            if (inc_path.is_relative() && !base_dir.empty()) {
+                inc_path = std::filesystem::path(base_dir) / inc_path;
+            }
+            std::ifstream ifs(inc_path, std::ios::in | std::ios::binary);
+            if (!ifs.is_open()) {
+                out.ok = false;
+                out.error = "Included script not found: " + inc_path.string();
+                out.error_line = pending_include_lines[i];
+                return false;
+            }
+            std::ostringstream inc_oss;
+            inc_oss << ifs.rdbuf();
+            auto inc_res = parse_yaml_script(inc_oss.str(), inc_path.parent_path().string(), depth + 1);
+            if (!inc_res.ok) {
+                out.ok = false;
+                out.error = "In '" + inc_path.filename().string() + "' line " +
+                            std::to_string(inc_res.error_line) + ": " + inc_res.error;
+                out.error_line = pending_include_lines[i];
+                return false;
+            }
+            for (auto& s : inc_res.script.steps) {
+                base_steps.push_back(std::move(s));
+            }
+        }
+        own_steps = std::move(out.script.steps);
+        out.script.steps = std::move(base_steps);
+        for (auto& s : own_steps) {
+            out.script.steps.push_back(std::move(s));
+        }
         return true;
     };
 
@@ -704,6 +754,17 @@ ScriptParseResult parse_yaml_script(std::string_view text) {
                 section = Section::None;
             } else if (key == "DEFAULTS") {
                 section = Section::Defaults;
+            } else if (key == "INCLUDE") {
+                std::string rhs = trim(trimmed.substr(colon + 1));
+                if (rhs.empty()) {
+                    section = Section::Include;
+                } else {
+                    for (auto& inc : parse_yaml_scalar_or_flow_list(rhs)) {
+                        pending_includes.push_back(std::move(inc));
+                        pending_include_lines.push_back(line_no);
+                    }
+                    section = Section::None;
+                }
             } else if (key == "STEPS") {
                 section = Section::Steps;
             } else {
@@ -713,6 +774,18 @@ ScriptParseResult parse_yaml_script(std::string_view text) {
                 return out;
             }
             continue;
+        }
+
+        if (section == Section::Include) {
+            if (trimmed.rfind("- ", 0) == 0) {
+                pending_includes.push_back(unquote_yaml_scalar(trimmed.substr(2)));
+                pending_include_lines.push_back(line_no);
+                continue;
+            }
+            out.ok = false;
+            out.error = "Expected '- <file>' inside include:";
+            out.error_line = line_no;
+            return out;
         }
 
         if (section == Section::Defaults) {
@@ -817,13 +890,14 @@ ScriptParseResult parse_yaml_script(std::string_view text) {
     }
 
     if (!flush_step()) return out;
+    if (!resolve_includes()) return out;
     out.ok = true;
     return out;
 }
 
-ScriptParseResult parse_test_script(std::string_view text) {
+ScriptParseResult parse_test_script(std::string_view text, std::string_view base_dir) {
     if (is_yaml_script(text)) {
-        return parse_yaml_script(text);
+        return parse_yaml_script(text, base_dir, 0);
     }
 
     ScriptParseResult out;

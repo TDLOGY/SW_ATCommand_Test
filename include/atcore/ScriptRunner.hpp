@@ -85,7 +85,7 @@ struct ScriptReport {
     std::string format_csv() const;
 };
 
-ScriptParseResult parse_test_script(std::string_view text);
+ScriptParseResult parse_test_script(std::string_view text, std::string_view base_dir = {});
 
 std::unique_ptr<IWorkflow> make_test_script_workflow(
     TestScript script,

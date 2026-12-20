@@ -1,6 +1,6 @@
 # AT Command Test v2.0 (C++20 Cross-Platform)
 
-Cross-platform rewrite of the legacy C# WinForms **AT Command Test** tool (archived in [legacy_csharp/](legacy_csharp/)), built with **C++20**, **CMake**, **boost-ext/sml**, **Dear ImGui + SDL2 + OpenGL3**, and **GoogleTest**. Runs natively on **Windows** and **Linux**.
+Cross-platform **AT Command Test** tool written in **C++20**, **CMake**, **boost-ext/sml**, **Dear ImGui + SDL2 + OpenGL3**, and **GoogleTest**. Runs natively on **Windows** and **Linux**.
 
 For architecture rules, state machine extension steps, testing conventions, and full script authoring documentation, see [GUIDELINE.md](GUIDELINE.md).
 
@@ -43,9 +43,9 @@ cmake --preset windows-mingw
 cmake --build --preset windows-mingw
 ctest --preset windows-mingw --output-on-failure
 ```
-On Windows MinGW64, required runtime DLLs (`SDL2.dll`, `libstdc++-6.dll`, `libgcc_s_seh-1.dll`, `libwinpthread-1.dll`) are automatically copied alongside `at_command_test.exe` and `atcore_tests.exe`, so you can run the executable directly:
+On Windows MinGW64, required runtime DLLs (`SDL2.dll`, `libstdc++-6.dll`, `libgcc_s_seh-1.dll`, `libwinpthread-1.dll`) are automatically copied alongside `AT_Command_Test.exe` and `atcore_tests.exe`, so you can run the executable directly:
 ```powershell
-.\build\windows-mingw\at_command_test.exe
+.\build\windows-mingw\AT_Command_Test.exe
 ```
 
 ### Linux (GCC/Clang + Ninja)
@@ -106,10 +106,10 @@ VERSION=2.0.0 bash release/build_linux.sh
 
 ```powershell
 # Windows
-.\build\windows-mingw\at_command_test.exe --port COM8 --baud 115200 --script scripts\02_simcom_a76xx_info.yaml
+.\build\windows-mingw\AT_Command_Test.exe --port COM8 --baud 115200 --script scripts\02_SIMCOM_A76XX_INFO.yaml
 
 # Linux
-./build/linux-gcc/at_command_test --port /dev/ttyUSB2 --baud 115200 --script scripts/02_simcom_a76xx_info.yaml
+./build/linux-gcc/AT_Command_Test --port /dev/ttyUSB2 --baud 115200 --script scripts/02_SIMCOM_A76XX_INFO.yaml
 ```
 - `--help` / `-h`: Print CLI usage.
 - Exit code `0`: All script steps passed.
@@ -152,11 +152,13 @@ steps:
 
 ## Bundled Module Test Scripts (`scripts/`)
 
-1. [01_universal_3gpp_info.yaml](scripts/01_universal_3gpp_info.yaml) — Universal 3GPP TS 27.007 health check (`ATI`, `CGMI/MM/MR`, `CGSN`, `CPIN?`, `CIMI`, `CSQ`, `CESQ`, `CREG?`, `CEREG?`, `COPS?`, `CGATT?`, `CGPADDR`, `CFUN?`)
-2. [02_simcom_a76xx_info.yaml](scripts/02_simcom_a76xx_info.yaml) — SIMCOM A76XX (A7600 / A7670 / A7672 / A7680) incl. `CICCID`, `CPSI?`, `CNMP?`, `CBC`, `CGNSSPWR?`
-3. [03_simcom_sim7600_info.yaml](scripts/03_simcom_sim7600_info.yaml) — SIMCOM SIM7600 / SIM7500 incl. `CICCID`, `CNSMOD?`, `CNBP?`, `CPSI?`, `CGPS?`
-4. [04_quectel_ec200u_ec20_info.yaml](scripts/04_quectel_ec200u_ec20_info.yaml) — Quectel EC200U / EC20 / BG95 incl. `QGMR`, `QCCID`, `QCSQ`, `QNWINFO`, `QGPS?`
-5. [05_lynq_l511c_l501_info.yaml](scripts/05_lynq_l511c_l501_info.yaml) — LYNQ L511C / L501 / L502 incl. `ICCID`, `CPSI?`, `CNMP?`, `CELLINFO`, `GTPOS=2`
+All vendor scripts **inherit** the 23-command base suite via `include: 01_UNIVERSAL_3GPP_INFO.yaml` and only add vendor-specific commands:
+
+1. [01_UNIVERSAL_3GPP_INFO.yaml](scripts/01_UNIVERSAL_3GPP_INFO.yaml) — Base 3GPP TS 27.007 health check (23 steps: `AT`, `ATE0`, `CMEE=2`, `ATI`, `CGMI/MM/MR`, `CGSN`, `CPIN?`, `CIMI`, `CSQ`, `CESQ`, `CREG?`, `CGREG?`, `CEREG?`, `COPS?`, `CGATT?`, `CGDCONT?`, `CGACT?`, `CGPADDR`, `CCLK?`, `CBC`, `CFUN?`)
+2. [02_SIMCOM_A76XX_INFO.yaml](scripts/02_SIMCOM_A76XX_INFO.yaml) — Base + SIMCOM A76XX (`CICCID`, `CPSI?`, `CNMP?`)
+3. [03_SIMCOM_SIM7600_INFO.yaml](scripts/03_SIMCOM_SIM7600_INFO.yaml) — Base + SIMCOM SIM7600 (`CICCID`, `CPSI?`, `CNSMOD?`, `CNBP?`, `CGPS?`)
+4. [04_QUECTEL_EC200U_EC20_INFO.yaml](scripts/04_QUECTEL_EC200U_EC20_INFO.yaml) — Base + Quectel EC200U / EC20 (`QGMR`, `QCCID`, `QCSQ`, `QNWINFO`, `QGPS?`)
+5. [05_LYNQ_L511C_L501_INFO.yaml](scripts/05_LYNQ_L511C_L501_INFO.yaml) — Base + LYNQ L511C / L501 (`ICCID`, `CPSI?`, `CNMP?`, `CELLINFO`, `GTPOS=2`)
 
 See [examples/modem_check.yaml](examples/modem_check.yaml) for a short sample and [GUIDELINE.md](GUIDELINE.md#4-at-test-script-authoring-guideline) for the complete reference.
 

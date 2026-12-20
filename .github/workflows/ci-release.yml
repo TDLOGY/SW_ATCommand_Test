@@ -107,7 +107,7 @@ jobs:
           STAGE_DIR="dist/${STAGE_NAME}"
           rm -rf "${STAGE_DIR}" dist
           mkdir -p "${STAGE_DIR}/scripts"
-          cp build/windows-ucrt64/at_command_test.exe "${STAGE_DIR}/"
+          cp build/windows-ucrt64/AT_Command_Test.exe "${STAGE_DIR}/"
           cp build/windows-ucrt64/*.dll "${STAGE_DIR}/"
           cp scripts/*.yaml "${STAGE_DIR}/scripts/"
           cp README.md GUIDELINE.md "${STAGE_DIR}/"

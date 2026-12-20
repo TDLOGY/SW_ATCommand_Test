@@ -66,6 +66,11 @@ steps:
     expect: '+CREG:'
     print: 'CREG=$LAST'
 
+  - name: GPRS Packet Registration
+    send: AT+CGREG?
+    expect: '+CGREG:'
+    print: 'CGREG=$LAST'
+
   - name: LTE Registration
     send: AT+CEREG?
     expect: '+CEREG:'
@@ -82,9 +87,29 @@ steps:
     expect: '+CGATT:'
     print: 'PSAttach=$LAST'
 
+  - name: PDP Context / APN
+    send: AT+CGDCONT?
+    expect: '+CGDCONT:'
+    print: 'APN=$LAST'
+
+  - name: PDP Context State
+    send: AT+CGACT?
+    expect: '+CGACT:'
+    print: 'PDP=$LAST'
+
   - name: PDP IP Address
     send: AT+CGPADDR
     print: 'IP=$LAST'
+
+  - name: Network / RTC Clock
+    send: AT+CCLK?
+    expect: '+CCLK:'
+    print: 'Clock=$LAST'
+
+  - name: Supply Voltage
+    send: AT+CBC
+    expect: '+CBC:'
+    print: 'Batt=$LAST'
 
   - name: Phone Functionality
     send: AT+CFUN?
