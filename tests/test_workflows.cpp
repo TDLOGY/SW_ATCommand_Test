@@ -371,3 +371,89 @@ TEST(WorkflowsTest, MqttAtFailsGracefullyWhenCertFileMissing) {
     EXPECT_EQ(engine.status(), EngineStatus::Failed);
     EXPECT_TRUE(serial.tx_text.empty());
 }
+
+TEST(WorkflowsTest, MqttTcpFailsAfterConnackRetryLimit) {
+    MockSerialTransport serial;
+    FakeClock clock;
+    InMemoryFileSystem fs;
+    RecordingLogSink log;
+    AtEngine engine(serial, clock, fs, log);
+    serial.set_rx_callback([&](const uint8_t* d, size_t n) { engine.on_serial_rx(d, n); });
+
+    MqttConfig cfg;
+    cfg.mode = MqttMode::TcpRaw;
+    cfg.broker = "broker.test";
+    cfg.port = 1883;
+    cfg.client_id = "c1";
+    auto handle = std::make_shared<MqttSessionHandle>();
+
+    ASSERT_TRUE(engine.start(make_mqtt_tcp_workflow(cfg, handle)));
+    complete_device_init(engine, serial, "SIMCOM", "AT+CICCID\r\n", "89840480009267885823");
+
+    serial.inject_rx("+NETOPEN: 1\r\n"); engine.tick();
+    serial.inject_rx("+CIPCLOSE: 0,0\r\n"); engine.tick();
+    serial.inject_rx("OK\r\n"); engine.tick();
+    serial.inject_rx("+CIPOPEN: 0,0\r\n"); engine.tick();
+    serial.inject_rx(">"); engine.tick();
+    serial.inject_rx("+CIPSEND: 0,10,10\r\n"); engine.tick();
+
+    EXPECT_EQ(engine.current_step_id(), "tcp_wait_connack_avail");
+    // Advance through 11 timeouts (10 retries + final fail) -> must NOT loop forever
+    for (int i = 0; i < 11; ++i) {
+        clock.advance(2001);
+        engine.tick();
+    }
+    EXPECT_EQ(engine.status(), EngineStatus::Failed);
+    EXPECT_NE(engine.last_error().find("CONNACK timeout"), std::string::npos);
+}
+
+TEST(WorkflowsTest, MqttAtFailsFastOnNonZeroConnectCodeAndSmsFailsFastOnBareError) {
+    // 1. MQTT AT fails immediately on +CMQTTCONNECT: 0,6
+    {
+        MockSerialTransport serial;
+        FakeClock clock;
+        InMemoryFileSystem fs;
+        RecordingLogSink log;
+        AtEngine engine(serial, clock, fs, log);
+        serial.set_rx_callback([&](const uint8_t* d, size_t n) { engine.on_serial_rx(d, n); });
+
+        MqttConfig cfg;
+        cfg.mode = MqttMode::AtPlain;
+        cfg.broker = "broker.test";
+        cfg.port = 1883;
+        cfg.client_id = "id1";
+        auto handle = std::make_shared<MqttSessionHandle>();
+
+        ASSERT_TRUE(engine.start(make_mqtt_at_workflow(cfg, handle)));
+        complete_device_init(engine, serial, "SIMCOM", "AT+CICCID\r\n", "89840480009267885823");
+        serial.inject_rx("ERROR\r\n"); engine.tick();
+        serial.inject_rx("ERROR\r\n"); engine.tick();
+        serial.inject_rx("ERROR\r\n"); engine.tick();
+        serial.inject_rx("+CMQTTSTART: 0\r\n"); engine.tick();
+        serial.inject_rx("OK\r\n"); engine.tick();
+        serial.inject_rx("+CMQTTCONNECT: 0,6\r\n"); engine.tick();
+
+        EXPECT_EQ(engine.status(), EngineStatus::Failed);
+        EXPECT_NE(engine.last_error().find("+CMQTTCONNECT: 0,6"), std::string::npos);
+    }
+
+    // 2. SMS body fails immediately on bare ERROR
+    {
+        MockSerialTransport serial;
+        FakeClock clock;
+        InMemoryFileSystem fs;
+        RecordingLogSink log;
+        AtEngine engine(serial, clock, fs, log);
+        serial.set_rx_callback([&](const uint8_t* d, size_t n) { engine.on_serial_rx(d, n); });
+
+        ASSERT_TRUE(engine.start(make_send_sms_workflow({"+84912345678", "hi"})));
+        complete_device_init(engine, serial, "SIMCOM", "AT+CICCID\r\n", "89840480009267885823");
+        serial.inject_rx("+CMGF: 1\r\nOK\r\n"); engine.tick();
+        serial.inject_rx("OK\r\n"); engine.tick();
+        serial.inject_rx(">"); engine.tick();
+        serial.inject_rx("ERROR\r\n"); engine.tick();
+
+        EXPECT_EQ(engine.status(), EngineStatus::Failed);
+        EXPECT_NE(engine.last_error().find("SMS Sent Failed"), std::string::npos);
+    }
+}

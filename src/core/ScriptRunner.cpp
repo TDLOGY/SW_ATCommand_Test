@@ -118,10 +118,11 @@ bool parse_int64(const std::string& s, int64_t& out) {
 
 class TestScriptWorkflow : public StepListWorkflow {
 public:
-    TestScriptWorkflow(TestScript script, std::shared_ptr<ScriptReport> report)
+    TestScriptWorkflow(TestScript script, std::shared_ptr<ScriptReport> report, bool log_step_results = true)
         : StepListWorkflow("Test Script", {}),
           script_(std::move(script)),
-          report_(std::move(report)) {
+          report_(std::move(report)),
+          log_step_results_(log_step_results) {
         if (!report_) {
             report_ = std::make_shared<ScriptReport>();
         }
@@ -171,13 +172,23 @@ public:
         report_->total_duration_ms = total;
 
         if (ctx.log) {
-            ctx.log->log(LogLevel::Highlight, "\n" + report_->format_text());
+            if (log_step_results_) {
+                ctx.log->log(LogLevel::Highlight, "\n" + report_->format_text());
+            } else {
+                std::ostringstream oss;
+                oss << "[SCRIPT] Finished: " << report_->passed << " passed, "
+                    << report_->failed << " failed, " << report_->skipped << " skipped ("
+                    << report_->total_duration_ms << " ms)\n";
+                ctx.log->log(LogLevel::System, oss.str());
+            }
         }
     }
 
 private:
     struct RuntimeStepState {
         int64_t start_ms = 0;
+        bool started = false;
+        int retries_used = 0;
         std::vector<bool> matched_sub;
         std::vector<bool> matched_re;
         std::string last_line;
@@ -191,7 +202,7 @@ private:
         for (const auto& tmpl : def.print_templates) {
             std::string rendered = interpolate_template(tmpl, res, last);
             res.printed_lines.push_back(rendered);
-            if (ctx.log) {
+            if (log_step_results_ && ctx.log) {
                 ctx.log->log(LogLevel::Highlight, "[SCRIPT] " + rendered + "\n");
             }
         }
@@ -214,7 +225,7 @@ private:
         }
 
         const auto& def = script_.steps[idx];
-        if (ctx.log) {
+        if (log_step_results_ && ctx.log) {
             ctx.log->log(
                 LogLevel::Error,
                 "[SCRIPT " + std::string(to_string(status)) + "] " + res.name + ": " + err + "\n");
@@ -277,7 +288,10 @@ private:
                 .is_delay_only = false,
                 .delay_ms = 0,
                 .on_enter = [this, i](WorkflowContext& ctx) {
-                    runtime_[i].start_ms = ctx.clock ? ctx.clock->now_ms() : 0;
+                    if (!runtime_[i].started) {
+                        runtime_[i].start_ms = ctx.clock ? ctx.clock->now_ms() : 0;
+                        runtime_[i].started = true;
+                    }
                     runtime_[i].matched_sub.assign(script_.steps[i].expect_substrings.size(), false);
                     runtime_[i].matched_re.assign(script_.steps[i].expect_regexes.size(), false);
                     runtime_[i].last_line.clear();
@@ -348,10 +362,28 @@ private:
                     }
                     return StepTransition::stay();
                 },
-                .on_timeout = [this, i](WorkflowContext& ctx) {
+                .on_timeout = [this, i, step_id](WorkflowContext& ctx) {
+                    const auto& def_local = script_.steps[i];
+                    if (runtime_[i].retries_used < def_local.retries) {
+                        ++runtime_[i].retries_used;
+                        if (ctx.log) {
+                            ctx.log->log(
+                                LogLevel::System,
+                                "[SCRIPT RETRY " + std::to_string(runtime_[i].retries_used) + "/" +
+                                    std::to_string(def_local.retries) + "] " + report_->results[i].name + "\n");
+                        }
+                        if (def_local.retry_delay_ms > 0) {
+                            return StepTransition::retry_after(def_local.retry_delay_ms, step_id);
+                        }
+                        return StepTransition::jump(step_id);
+                    }
                     return advance_after(
                         i, StepResultStatus::Timeout,
-                        "Timed out after " + std::to_string(script_.steps[i].timeout_ms) + " ms", ctx);
+                        "Timed out after " + std::to_string(def_local.timeout_ms) + " ms" +
+                            (def_local.retries > 0
+                                 ? (" (" + std::to_string(def_local.retries + 1) + " attempts)")
+                                 : ""),
+                        ctx);
                 },
             });
         }
@@ -362,6 +394,7 @@ private:
     TestScript script_;
     std::shared_ptr<ScriptReport> report_;
     std::vector<RuntimeStepState> runtime_;
+    bool log_step_results_ = true;
     bool finished_ = false;
 };
 
@@ -372,13 +405,20 @@ std::string ScriptReport::format_text() const {
     oss << "=== AT Test Script Report ===\n";
     for (const auto& r : results) {
         oss << "[" << r.index << "] " << to_string(r.status) << " | " << r.name
-            << " (" << r.command << ") | " << r.duration_ms << " ms\n";
-        for (const auto& p : r.printed_lines) {
-            oss << "    > " << p << "\n";
+            << " | Input: " << r.command;
+        if (!r.printed_lines.empty()) {
+            oss << " | Output: ";
+            for (size_t i = 0; i < r.printed_lines.size(); ++i) {
+                if (i > 0) oss << " | ";
+                oss << r.printed_lines[i];
+            }
+        } else if (!r.last_matched_line.empty() && r.error_message.empty()) {
+            oss << " | Output: " << r.last_matched_line;
         }
         if (!r.error_message.empty()) {
-            oss << "    ! " << r.error_message << "\n";
+            oss << " | Error: " << r.error_message;
         }
+        oss << " (" << r.duration_ms << " ms)\n";
     }
     oss << "Summary: " << passed << " passed, " << failed << " failed, "
         << skipped << " skipped, total " << total_duration_ms << " ms\n";
@@ -390,9 +430,13 @@ std::string ScriptReport::format_csv() const {
     oss << "Index,Step,Command,Status,DurationMs,Output,Error\n";
     for (const auto& r : results) {
         std::string joined;
-        for (size_t i = 0; i < r.printed_lines.size(); ++i) {
-            if (i > 0) joined += " | ";
-            joined += r.printed_lines[i];
+        if (!r.printed_lines.empty()) {
+            for (size_t i = 0; i < r.printed_lines.size(); ++i) {
+                if (i > 0) joined += " | ";
+                joined += r.printed_lines[i];
+            }
+        } else if (!r.last_matched_line.empty() && r.error_message.empty()) {
+            joined = r.last_matched_line;
         }
         oss << r.index << ","
             << csv_escape(r.name) << ","
@@ -700,6 +744,28 @@ ScriptParseResult parse_yaml_script(std::string_view text, std::string_view base
                 return false;
             }
             current.timeout_ms = ms;
+            return true;
+        }
+        if (lower_key == "retry" || lower_key == "retries") {
+            int64_t r = 0;
+            if (!parse_int64(unquote_yaml_scalar(val), r) || r > 100) {
+                out.ok = false;
+                out.error = "Invalid retry count (0..100): " + val;
+                out.error_line = ln;
+                return false;
+            }
+            current.retries = static_cast<int>(r);
+            return true;
+        }
+        if (lower_key == "retry_delay") {
+            int64_t ms = 0;
+            if (!parse_int64(unquote_yaml_scalar(val), ms)) {
+                out.ok = false;
+                out.error = "Invalid retry_delay milliseconds: " + val;
+                out.error_line = ln;
+                return false;
+            }
+            current.retry_delay_ms = ms;
             return true;
         }
         if (lower_key == "on_fail") {
@@ -1144,8 +1210,10 @@ ScriptParseResult parse_test_script(std::string_view text, std::string_view base
 
 std::unique_ptr<IWorkflow> make_test_script_workflow(
     TestScript script,
-    std::shared_ptr<ScriptReport> report_out) {
-    return std::make_unique<TestScriptWorkflow>(std::move(script), std::move(report_out));
+    std::shared_ptr<ScriptReport> report_out,
+    bool log_step_results) {
+    return std::make_unique<TestScriptWorkflow>(
+        std::move(script), std::move(report_out), log_step_results);
 }
 
 }  // namespace atcore

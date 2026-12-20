@@ -89,3 +89,26 @@ TEST(RxFramerTest, ResetClearsPartialState) {
     ASSERT_EQ(events.size(), 1u);
     EXPECT_EQ(events[0].text, "OK");
 }
+
+TEST(RxFramerTest, RejectsOversizedCiprxgetLength) {
+    RxFramer framer;
+    auto events = feed_str(framer, "+CIPRXGET: 2,0,999999999,0\r\nOK\r\n");
+    ASSERT_EQ(events.size(), 2u);
+    EXPECT_EQ(events[0].kind, RxEvent::Kind::Line);
+    EXPECT_EQ(events[0].text, "+CIPRXGET: 2,0,999999999,0");
+    EXPECT_EQ(events[1].kind, RxEvent::Kind::Line);
+    EXPECT_EQ(events[1].text, "OK");
+}
+
+TEST(RxFramerTest, BoundsLineBufferWithoutNewline) {
+    RxFramer framer;
+    std::string flood(20000, 'A');
+    auto e1 = feed_str(framer, flood);
+    ASSERT_GE(e1.size(), 1u);
+    EXPECT_EQ(e1[0].kind, RxEvent::Kind::Line);
+    EXPECT_EQ(e1[0].text.size(), 16384u);
+
+    auto e2 = feed_str(framer, "\r\nOK\r\n");
+    ASSERT_EQ(e2.size(), 2u);
+    EXPECT_EQ(e2[1].text, "OK");
+}

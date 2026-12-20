@@ -225,3 +225,60 @@ TEST(AtEngineTest, ResetAndRestartCleanlyFromEveryState) {
     EXPECT_EQ(engine.status(), EngineStatus::Running);
     EXPECT_EQ(engine.current_step_id(), "s1");
 }
+
+TEST(AtEngineTest, CapsRxQueueAndIgnoresEmptySendRaw) {
+    MockSerialTransport serial;
+    FakeClock clock;
+    InMemoryFileSystem fs;
+    RecordingLogSink log;
+    AtEngine engine(serial, clock, fs, log);
+    serial.set_rx_callback([&](const uint8_t* d, size_t n) { engine.on_serial_rx(d, n); });
+
+    EXPECT_FALSE(engine.send_raw(""));
+    EXPECT_FALSE(log.contains("COM Write Error!"));
+
+    std::vector<AtStep> steps;
+    steps.push_back(AtStep{
+        .id = "wait_ok",
+        .build_tx = [](const WorkflowContext&) { return TxPayload::from_text("AT\r\n"); },
+        .timeout_ms = 500,
+        .on_rx = [](const RxEvent& ev, WorkflowContext&) {
+            return (ev.text == "OK") ? StepTransition::complete("Done") : StepTransition::stay();
+        },
+    });
+    ASSERT_TRUE(engine.start(std::make_unique<StepListWorkflow>("FloodTest", std::move(steps))));
+
+    // Flood > 1 MiB before tick() to exercise queue cap, then append OK
+    std::string chunk(65536, 'X');
+    for (int i = 0; i < 20; ++i) {
+        serial.inject_rx(chunk);
+    }
+    serial.inject_rx("\r\nOK\r\n");
+    engine.tick();
+
+    EXPECT_EQ(engine.status(), EngineStatus::Completed);
+}
+
+TEST(AtEngineTest, ExitsImmediatelyIfPortClosedMidWorkflow) {
+    MockSerialTransport serial;
+    FakeClock clock;
+    InMemoryFileSystem fs;
+    RecordingLogSink log;
+    AtEngine engine(serial, clock, fs, log);
+
+    std::vector<AtStep> steps;
+    steps.push_back(AtStep{
+        .id = "s1",
+        .build_tx = [](const WorkflowContext&) { return TxPayload::from_text("AT\r\n"); },
+        .timeout_ms = 5000,
+        .on_rx = [](const RxEvent&, WorkflowContext&) { return StepTransition::stay(); },
+    });
+    ASSERT_TRUE(engine.start(std::make_unique<StepListWorkflow>("DisconnectTest", std::move(steps))));
+    EXPECT_EQ(engine.status(), EngineStatus::Running);
+
+    serial.close();
+    engine.tick();
+
+    EXPECT_EQ(engine.status(), EngineStatus::Failed);
+    EXPECT_EQ(engine.last_error(), "Serial port disconnected");
+}

@@ -34,13 +34,14 @@ public:
     void clear();
     std::string copy_all(bool with_timestamps) const;
     uint64_t version() const;
-    void snapshot_if_changed(uint64_t& seen_version, std::vector<ConsoleLine>& out) const;
+    void snapshot_if_changed(uint64_t& seen_version, uint64_t& seen_trim_offset, std::vector<ConsoleLine>& out) const;
 
 private:
     atcore::IClock& clock_;
     mutable std::mutex mutex_;
     std::vector<ConsoleLine> lines_;
     uint64_t version_ = 0;
+    uint64_t trim_offset_ = 0;
 };
 
 class MainApp {
@@ -144,10 +145,23 @@ private:
     std::shared_ptr<atcore::MqttSessionHandle> mqtt_handle_;
 
     // Console options & cached view
+    struct ConsolePos {
+        int line = -1;
+        size_t col = 0;
+    };
+
+    bool has_console_selection() const;
+    void clear_console_selection();
+    std::string get_console_selected_text() const;
+
     bool console_auto_scroll_ = true;
     bool console_timestamps_ = false;
     uint64_t cached_console_version_ = 0;
+    uint64_t cached_console_trim_offset_ = 0;
     std::vector<ConsoleLine> cached_console_lines_;
+    bool console_selecting_ = false;
+    ConsolePos console_sel_anchor_{};
+    ConsolePos console_sel_cursor_{};
 };
 
 }  // namespace atui

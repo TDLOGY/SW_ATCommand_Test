@@ -7,6 +7,8 @@ defaults:
 steps:
   - name: Modem Alive
     send: AT
+    timeout: 1000
+    retry: 100
     on_fail: stop
     print: 'Modem alive'
 

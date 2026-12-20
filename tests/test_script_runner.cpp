@@ -388,3 +388,139 @@ steps:
     }
     EXPECT_EQ(summary_count, 1);
 }
+
+TEST(ScriptRunnerParseTest, RejectsExpectOkFalseWithoutMatchers) {
+    auto res = parse_test_script(R"(
+name: Bad Step
+steps:
+  - name: Never matches
+    send: AT
+    expect_ok: false
+)");
+    EXPECT_FALSE(res.ok);
+    EXPECT_EQ(res.error_line, 4);
+    EXPECT_NE(res.error.find("expect_ok: false"), std::string::npos);
+}
+
+TEST(ScriptRunnerExecTest, RetriesAtPingEverySecondThenPassesOrStops) {
+    const char* yaml = R"(
+name: AT Ping Retry
+steps:
+  - name: Modem Alive
+    send: AT
+    timeout: 1000
+    retry: 3
+    on_fail: stop
+  - name: Next Cmd
+    send: ATI
+)";
+
+    // Case 1: No response for 2 seconds, responds OK on 3rd attempt (retry 2/3)
+    {
+        auto parsed = parse_test_script(yaml);
+        ASSERT_TRUE(parsed.ok);
+        MockSerialTransport serial;
+        FakeClock clock;
+        InMemoryFileSystem fs;
+        RecordingLogSink log;
+        AtEngine engine(serial, clock, fs, log);
+        serial.set_rx_callback([&](const uint8_t* d, size_t n) { engine.on_serial_rx(d, n); });
+        auto report = std::make_shared<ScriptReport>();
+
+        ASSERT_TRUE(engine.start(make_test_script_workflow(parsed.script, report)));
+        EXPECT_EQ(serial.tx_text.size(), 1u);
+
+        clock.advance(1001);
+        engine.tick();  // Retry 1/3
+        EXPECT_EQ(serial.tx_text.size(), 2u);
+        EXPECT_EQ(serial.last_tx_text(), "AT\r\n");
+
+        clock.advance(1001);
+        engine.tick();  // Retry 2/3
+        EXPECT_EQ(serial.tx_text.size(), 3u);
+
+        serial.inject_rx("OK\r\n");
+        engine.tick();
+        EXPECT_EQ(report->results[0].status, StepResultStatus::Pass);
+        EXPECT_EQ(serial.last_tx_text(), "ATI\r\n");
+
+        serial.inject_rx("OK\r\n");
+        engine.tick();
+        EXPECT_EQ(engine.status(), EngineStatus::Completed);
+        EXPECT_TRUE(report->all_passed());
+    }
+
+    // Case 2: Never responds -> exhausts 3 retries (4 attempts total) and stops
+    {
+        auto parsed = parse_test_script(yaml);
+        ASSERT_TRUE(parsed.ok);
+        MockSerialTransport serial;
+        FakeClock clock;
+        InMemoryFileSystem fs;
+        RecordingLogSink log;
+        AtEngine engine(serial, clock, fs, log);
+        auto report = std::make_shared<ScriptReport>();
+
+        ASSERT_TRUE(engine.start(make_test_script_workflow(parsed.script, report)));
+        for (int i = 0; i < 4; ++i) {
+            clock.advance(1001);
+            engine.tick();
+        }
+        EXPECT_EQ(serial.tx_text.size(), 4u);
+        EXPECT_EQ(engine.status(), EngineStatus::Failed);
+        EXPECT_EQ(report->results[0].status, StepResultStatus::Timeout);
+        EXPECT_EQ(report->results[1].status, StepResultStatus::Skipped);
+        EXPECT_NE(report->results[0].error_message.find("4 attempts"), std::string::npos);
+    }
+}
+
+TEST(ScriptRunnerExecTest, SuppressesPerStepConsoleLogsWhenDisabledAndExportsFallbackOutput) {
+    const std::string yaml = R"(
+name: Quiet Console Test
+steps:
+  - name: Check ATI
+    send: ATI
+  - name: Check Signal
+    send: AT+CSQ
+    regex: '\+CSQ:\s*(\d+),(\d+)'
+    print: 'RSSI=$1'
+)";
+    auto parsed = parse_test_script(yaml);
+    ASSERT_TRUE(parsed.ok);
+
+    MockSerialTransport serial;
+    FakeClock clock;
+    InMemoryFileSystem fs;
+    RecordingLogSink log;
+    AtEngine engine(serial, clock, fs, log);
+    serial.set_rx_callback([&](const uint8_t* d, size_t n) { engine.on_serial_rx(d, n); });
+    auto report = std::make_shared<ScriptReport>();
+
+    ASSERT_TRUE(engine.start(make_test_script_workflow(parsed.script, report, false)));
+    clock.advance(15);
+    serial.inject_rx("SIM7600E-H\r\nOK\r\n");
+    engine.tick();
+
+    clock.advance(20);
+    serial.inject_rx("+CSQ: 22,0\r\nOK\r\n");
+    engine.tick();
+
+    EXPECT_EQ(engine.status(), EngineStatus::Completed);
+    EXPECT_TRUE(report->all_passed());
+
+    // Per-step prints and full multi-line report must not be dumped to console
+    EXPECT_FALSE(log.contains("RSSI=22"));
+    EXPECT_FALSE(log.contains("=== AT Test Script Report ==="));
+    // Concise 1-line finish summary is logged
+    EXPECT_TRUE(log.contains("[SCRIPT] Finished: 2 passed, 0 failed, 0 skipped"));
+
+    // Exported text & CSV include last_matched_line fallback for steps without print templates
+    const std::string txt = report->format_text();
+    EXPECT_NE(txt.find("Input: ATI"), std::string::npos);
+    EXPECT_NE(txt.find("Output: SIM7600E-H"), std::string::npos);
+    EXPECT_NE(txt.find("(15 ms)"), std::string::npos);
+
+    const std::string csv = report->format_csv();
+    EXPECT_NE(csv.find("SIM7600E-H"), std::string::npos);
+    EXPECT_NE(csv.find("RSSI=22"), std::string::npos);
+}

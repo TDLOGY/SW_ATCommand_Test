@@ -24,6 +24,8 @@ struct ScriptStep {
     std::vector<std::string> expect_regexes;
     std::vector<std::string> expect_fail_substrings;
     int64_t timeout_ms = 2000;
+    int retries = 0;
+    int64_t retry_delay_ms = 0;
     OnFailPolicy on_fail = OnFailPolicy::Stop;
     std::vector<std::string> print_templates;
     int source_line = 0;
@@ -89,6 +91,7 @@ ScriptParseResult parse_test_script(std::string_view text, std::string_view base
 
 std::unique_ptr<IWorkflow> make_test_script_workflow(
     TestScript script,
-    std::shared_ptr<ScriptReport> report_out);
+    std::shared_ptr<ScriptReport> report_out,
+    bool log_step_results = true);
 
 }  // namespace atcore

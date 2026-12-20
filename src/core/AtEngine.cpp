@@ -380,6 +380,12 @@ void AtEngine::on_serial_rx(const uint8_t* data, size_t len) {
 }
 
 void AtEngine::tick() {
+    if ((status() == EngineStatus::Running || status() == EngineStatus::WaitingInteractive) &&
+        !serial_.is_open()) {
+        finish_workflow(EngineStatus::Failed, "Serial port disconnected");
+        return;
+    }
+
     std::vector<uint8_t> local_rx;
     {
         std::lock_guard<std::mutex> lock(rx_mutex_);

@@ -79,3 +79,16 @@ TEST(ParsersTest, SanitizesPhoneNumber) {
     EXPECT_EQ(sanitize_phone_number(" (098) 888-8888 "), "098888-8888");
     EXPECT_EQ(sanitize_phone_number("+84 912 345 678"), "+84912345678");
 }
+
+TEST(ParsersTest, PreservesOkInsideWordsAndRejectsFalseIccidAndInvalidCsq) {
+    EXPECT_EQ(parse_cgmi("+CGMI: NOKIA"), "NOKIA");
+    EXPECT_EQ(parse_cgmm("+CGMM: NOKIA-5G OK"), "NOKIA-5G");
+
+    EXPECT_EQ(parse_iccid("+CICCID: 89840480009267885823"), "89840480009267885823");
+    EXPECT_EQ(parse_iccid("+CICCID: 8984048000926788582F"), "8984048000926788582F");
+    EXPECT_EQ(parse_iccid("+CPIN: READY"), std::nullopt);
+    EXPECT_EQ(parse_iccid("Some random text longer than 10"), std::nullopt);
+
+    EXPECT_EQ(parse_csq("+CSQ: 31,0"), 31);
+    EXPECT_EQ(parse_csq("+CSQ: 50,0"), std::nullopt);
+}
